@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Building2, ChevronDown, CircleDollarSign, FileText, Grid2X2, Heart, MapPin, Plus, Radio } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import MapComponent from "../components/Mapcomponent";
+import MapComponent from "../components/mapcomponent";
 import { useFalconFeed } from "../falcon/usefalconfeed";
 import { buildFalconSelectionIndex, selectionForItem } from "../falcon/falcon.selection";
 import { resolveLiveImage } from "../mt/livePresentation";
@@ -58,7 +58,7 @@ export default function FalconSkylinesPage() {
   const { liveDVs, loading } = useFalconFeed();
   const studioPassUrl = useMemo(() => {
     const advertised = networkLive.find((dv) => isTrustedStudioDV(dv) && (dv?.kind === "studio.pass.catalog" || (/studio/i.test(String(dv?.attrs?.nodeId || dv?.meta?.originNode || "")) && /manifest|profile/i.test(String(dv?.kind || "")))));
-    const candidate = String(advertised?.attrs?.links?.skylinesPass || advertised?.attrs?.subscription?.skylinesPassUrl || import.meta.env.VITE_UTOPY_STUDIO_PASS_URL || "");
+    const candidate = String(advertised?.attrs?.links?.skylinesPass || advertised?.attrs?.subscription?.skylinesPassUrl || import.meta.env.VITE_UTOPY_STUDIO_PASS_URL || "https://fundacion.utopy.live/studio/skylines-pass");
     return /^https:\/\//i.test(candidate) ? candidate : "";
   }, [networkLive]);
   const { buyerId, name: buyerName } = useLocalBuyerIdentity();
@@ -80,7 +80,7 @@ export default function FalconSkylinesPage() {
   const mapFilters = useMemo(() => ({ currency, operation: operation === "rent" ? "Alquiler" : operation === "sale" ? "Venta" : "" }), [currency, operation]);
   const openProperty = (property: any) => {
     if (isRental(property)) {
-      navigate(`/falcon/skylines/propiedad/${encodeURIComponent(property.id)}`);
+      navigate(`/skylines/propiedad/${encodeURIComponent(property.id)}`);
       return;
     }
     setMode("map");
@@ -88,6 +88,7 @@ export default function FalconSkylinesPage() {
 
   return <div className="mx-auto max-w-7xl space-y-5 px-1 pb-6 pt-3 text-slate-950">
     <div className="flex items-end justify-between gap-4 px-1"><div><h1 className="flex items-center gap-2 text-3xl font-black tracking-[-.045em]"><span aria-hidden>🏙️</span> Skylines</h1><p className="mt-1 text-sm font-medium text-slate-500">Propiedades seleccionadas</p></div><span className="text-sm font-bold text-slate-400">{loading ? "…" : visible.length}</span></div>
+    <nav className="ue-skylines-tools" aria-label="Skylines"><button type="button" onClick={()=>navigate('/skylines/administrar')}>Gestionar apartamentos</button><button type="button" aria-current="page">Inmuebles</button><button type="button" onClick={()=>navigate('/skylines/capital')}>Capital</button></nav>
     <div className="grid max-w-2xl grid-cols-2 rounded-[24px] border border-slate-200/80 bg-slate-100/70 p-1.5 shadow-inner">
       <button type="button" onClick={() => setMode("map")} className={`flex min-h-12 items-center justify-center gap-2 rounded-[19px] text-sm font-black transition ${mode === "map" ? "bg-white text-cyan-700 shadow-[0_8px_24px_rgba(15,23,42,.09)] ring-1 ring-cyan-300" : "text-slate-500"}`}><MapPin size={18}/>Modo mapa</button>
       <button type="button" onClick={() => setMode("catalog")} className={`flex min-h-12 items-center justify-center gap-2 rounded-[19px] text-sm font-black transition ${mode === "catalog" ? "bg-white text-cyan-700 shadow-[0_8px_24px_rgba(15,23,42,.09)] ring-1 ring-cyan-300" : "text-slate-500"}`}><Grid2X2 size={17}/>Modo catálogo</button>
@@ -97,7 +98,8 @@ export default function FalconSkylinesPage() {
       <label className="relative flex min-h-12 shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-sm font-black text-slate-700 shadow-sm"><CircleDollarSign size={17} className="text-cyan-700"/><select value={currency} onChange={(event) => setCurrency(event.target.value)} className="appearance-none bg-transparent pr-5 outline-none"><option value="PYG">Precio en Gs.</option><option value="BRL">Precio en R$</option></select><ChevronDown size={14} className="pointer-events-none absolute right-3"/></label>
       <span className="flex min-h-12 min-w-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-sm font-bold text-slate-600 shadow-sm"><Radio size={17} className="shrink-0 text-cyan-700"/><i className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400"/>{liveNodes} nodos vivos</span>
       <button type="button" onClick={() => setAddOpen(true)} className="flex min-h-12 min-w-0 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-sm font-black text-slate-700 shadow-sm"><Plus size={17} className="shrink-0"/>Añadir propiedad</button>
-      <button type="button" onClick={() => setContractsOpen(true)} className="flex min-h-12 min-w-0 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-sm font-black text-slate-700 shadow-sm"><FileText size={17} className="shrink-0"/>Mis contratos</button>
+      <button type="button" onClick={()=>setPassOpen(true)} className="min-h-12 rounded-full bg-slate-950 px-5 font-bold text-white">Skylines Pass</button>
+            <button type="button" onClick={() => setContractsOpen(true)} className="flex min-h-12 min-w-0 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-sm font-black text-slate-700 shadow-sm"><FileText size={17} className="shrink-0"/>Mis contratos</button>
       <button type="button" onClick={() => navigate("/market?tab=producir&view=publicar")} className="flex min-h-12 min-w-0 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-sm font-black text-slate-700 shadow-sm"><Plus size={17} className="shrink-0"/>Crear publicación</button>
     </div>
     {mode === "map" ? <div className="relative h-[calc(100vh-330px)] min-h-[560px] overflow-hidden rounded-[34px] border border-white bg-slate-100 shadow-[0_25px_80px_rgba(15,23,42,.12)] ring-1 ring-slate-200 [&_.leaflet-control-zoom]:overflow-hidden [&_.leaflet-control-zoom]:rounded-2xl [&_.leaflet-control-zoom]:border-0 [&_.leaflet-control-zoom]:shadow-xl">

@@ -1,0 +1,40 @@
+﻿INGRESO Y ACTIVACION - LUA + BASSI
+
+Este ZIP WEB actualiza ambos negocios en la misma instalacion de MS Market.
+Extraer donde esta index.html. Reemplazar solo lo incluido; conservar API,
+.htaccess, bases, identidades, configuraciones y medios anteriores.
+Incluye los cinco videos de Bassi, sus portadas y feed.json en assets/node-media/bassi/.
+No extraer dentro de otra carpeta: index.html y assets deben quedar juntos.
+
+LUA: CONFIGURAR CELULAR Y CONTRASENA POR PRIMERA VEZ
+1. Desde el dispositivo que conserva la identidad propietaria, abrir Mi espacio.
+2. Elegir el nodo LUA existente y abrir Conectar mi nodo.
+3. Ingresar el celular completo con codigo de pais (+595...) y la contrasena
+   de esa identidad (al menos 12 caracteres). En Mi enlace indicar lua.
+4. Marcar la autorizacion y pulsar Conectar mi nodo.
+5. Despues ingresar en https://market.utopy.live/lua/panel con esos datos.
+
+Si el nodo LUA todavia no existe, usar Activar mi nodo en Mi espacio, elegir
+LUA y completar celular, contrasena y consentimiento. Si ya existe, conectarlo:
+no crear otro nodo ni otra identidad para sustituirlo.
+Si la identidad existe en otro dispositivo, recuperar la misma antes de conectar.
+La contrasena no se escribe en el codigo ni en archivos del hosting.
+No enviar contrasenas por chat. El celular no implica verificacion por SMS.
+
+BASSI
+Ingreso: https://market.utopy.live/bassi/panel con la cuenta ya configurada.
+Los cinco videos se muestran desde el paquete publico si la biblioteca del
+servidor aun no esta inicializada. Una biblioteca gestionada es la autoridad;
+no se vuelven a publicar videos que su administracion haya retirado.
+
+DESPUES DE SUBIR
+Recargar con Ctrl+F5. No borrar datos del sitio ni IndexedDB.
+Comprobar que /assets/node-media/bassi/feed.json devuelve JSON, no index.html,
+y que las direcciones MP4 de ese catalogo reproducen video.
+Probar ingreso y guardar la configuracion real de horarios y servicios.
+Si falla la carga, el gestor muestra la causa concreta; Actualizar reintenta.
+Para cambiar una contrasena ya registrada: gestion > Informacion del nodo >
+Cambiar contrasena, usando la actual.
+
+Este ZIP no crea cuentas por si solo ni cambia permisos. La cuenta y el nodo
+se conectan con la firma y autorizacion de su propietario.

@@ -4,7 +4,7 @@ BASSI / MS MARKET · actualización web acumulada
 2. Extraé este ZIP donde está index.html de Market. Índice y assets deben quedar juntos.
 3. Reemplazá sólo los archivos incluidos. No borres assets antiguos, API, .htaccess,
    lua-node.json, bassi-node.json, claves, bases ni configuración del hosting.
-4. Abrí /bassi o /bassi/gestionar y recargá con Ctrl+F5.
+4. Abrí /bassi o /bassi/panel y recargá con Ctrl+F5.
 
 Incluye estilos de gestión, logo y Bienvenido, portada y dependencias compiladas
 coherentes del mismo build. No depende de ZIPs/parches anteriores.

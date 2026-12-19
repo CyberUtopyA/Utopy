@@ -187,6 +187,7 @@ export default function LiveNetworkPanel({
   const identityRequested = typeof window !== "undefined" && window.sessionStorage.getItem("utopy.identity.openPersonal") === "1";
   const [view, setView] = useState<PanelView>(initialView || (identityRequested ? "profile" : "feed"));
   const [profileSection, setProfileSection] = useState<"public" | "private" | "resume" | "work">(identityRequested || onPrivateIdentitySaved ? "private" : initialProfileSection || (new URLSearchParams(window.location.search).get("resume") === "1" ? "resume" : "public"));
+  useEffect(()=>{if(initialProfileSection&&!identityRequested&&!onPrivateIdentitySaved)setProfileSection(initialProfileSection);},[initialProfileSection]);
   const [networkMode, setNetworkMode] = useState<NetworkMode>("for_me");
   const [topicFilter, setTopicFilter] = useState("");
   const [networkPreferences, setNetworkPreferences] = useState(() => {

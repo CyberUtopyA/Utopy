@@ -16,7 +16,7 @@ Vista de gestión para probar sin tocar datos reales: /prueba (LUA) o
 3. No borres assets anteriores, api/, configuraciones ni .htaccess. Clientes con
    una versión anterior de la PWA todavía pueden necesitar esos archivos.
 4. Abrí https://TU-DOMINIO/lua y recargá para actualizar la PWA.
-   Acceso profesional: https://TU-DOMINIO/lua/gestionar.
+   Acceso profesional: https://TU-DOMINIO/lua/panel.
    Si ves una versión anterior, probá Ctrl+F5. No borres los datos del sitio
    ni IndexedDB: pueden contener tu Identidad UTOPY y datos locales.
 
@@ -48,7 +48,7 @@ EXISTENTE, después de sus excepciones de API, sin reemplazar todo el archivo:
   RewriteEngine On
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteRule ^lua(?:/gestionar)?/?$ /index.html [L]
+  RewriteRule ^lua(?:/(?:panel|gestionar))?/?$ /index.html [L]
 </IfModule>
 
 No habilites caché prolongada para index.html, sw.js y lua-node.json.

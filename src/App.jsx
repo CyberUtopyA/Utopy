@@ -1,5 +1,9 @@
+import LoadingState from './components/LoadingState';
+import {preferredNodeHome} from './utopy/preferredNode';
+import PreferredAppHome from './components/PreferredAppHome';
 import { Suspense, lazy, useEffect } from "react";
-import { Routes, Route, Navigate, useParams, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, useParams, useLocation, useNavigate } from "react-router-dom";
+import {legacyNodePanelPath} from './utopy/nodePanelRoute.mjs';
 
 import AppShell from "./components/appshell";
 
@@ -14,25 +18,25 @@ const NodePanel = lazy(() => import("./pages/login"));
 const PagoExitoso = lazy(() => import("./pages/exito"));
 const Exitoso = PagoExitoso;
 const FalconShell = lazy(() => import("./components/FalconShell"));
-const FalconStorePage = lazy(() => import("./falcon/falconstore"));
 const FalconSkylinesPage = lazy(() => import("./pages/falcon.skylines"));
-const FalconDailyPage = lazy(() => import("./pages/falcondaily"));
 const FalconCapitalPage = lazy(() => import("./pages/falconCapital"));
 const LiveProfilePage = lazy(() => import("./pages/liveprofile"));
 const MyContractsPage = lazy(() => import("./pages/mycontracts"));
 const PrivateContractPage = lazy(() => import("./pages/privatecontract"));
+const SkylinesManagement = lazy(() => import('./pages/SkylinesManagement'));
 const SkylinesRentalDetailPage = lazy(() => import("./pages/skylines.rental.detail"));
 const LivingPayPage = lazy(() => import("./pages/livingpay"));
 const ConversationView = lazy(() => import("./pages/ConversationView"));
 const IdentitySessionSigner = lazy(() => import("./pages/IdentitySessionSigner"));
 const BusinessWorkspace = lazy(() => import("./pages/BusinessWorkspace"));
+const NodeTrialPage = import.meta.env.DEV ? lazy(() => import("./pages/NodeTrialPage")) : null;
 const LuaPage = lazy(() => import("./pages/LuaPage"));
 const BassiPage = lazy(() => import("./pages/BassiPage"));
 const AcceptNodeInvitation = lazy(() => import("./pages/AcceptNodeInvitation"));
 const BookingPreviewPage = lazy(() => import("./pages/BookingPreviewPage"));
 
 function RouteFallback() {
-  return <div className="grid min-h-[46vh] place-items-center bg-[#fafafa] px-5 text-center text-sm font-bold text-slate-500">⌁ Preparando esta vista…</div>;
+  return <LoadingState full/>;
 }
 
 function FrequencyReferenceRoute() {
@@ -40,7 +44,32 @@ function FrequencyReferenceRoute() {
   return <Navigate to={`/market?frequencyId=${encodeURIComponent(frequencyId)}`} replace />;
 }
 
+function MarketAlias() {
+  const location = useLocation();
+  return <Navigate to={`/market${location.search}${location.hash}`} state={location.state} replace />;
+}
+
+function ManagementAlias() {
+  const location = useLocation();
+  return <Navigate to={(legacyNodePanelPath(location.pathname)||'/mi-espacio') + location.search + location.hash} state={location.state} replace />;
+}
+
+function LegacyFalconRedirect(){const location=useLocation();const rest=location.pathname.slice('/falcon'.length);const destination=rest.startsWith('/skylines')?rest:rest.startsWith('/propiedad/')?'/skylines'+rest:rest==='/capital'?'/skylines/capital':rest===''||rest==='/'?'/skylines':'/market';return <Navigate replace to={destination+location.search+location.hash} state={location.state}/>;}
 export default function App() {
+  const launchNavigate=useNavigate();
+  useEffect(()=>{let active=true;if(location.pathname==='/market'&&(matchMedia('(display-mode: standalone)').matches||navigator.standalone))void preferredNodeHome().then(path=>{if(active&&path!=='/market')launchNavigate(path,{replace:true});}).catch(()=>{});return()=>{active=false;};},[]);
+  useEffect(() => {
+    if (import.meta.env.DEV || !('serviceWorker' in navigator)) return;
+    let lastCheck = 0;
+    const check = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - lastCheck < 60000) return;
+      lastCheck = Date.now();
+      void navigator.serviceWorker.getRegistration().then(registration => registration?.update()).catch(() => {});
+    };
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, []);
   const previewRoute=/^\/prueba\/?$/i.test(useLocation().pathname);
   useEffect(() => {
     if(previewRoute)return;
@@ -62,18 +91,23 @@ export default function App() {
       <Routes>
         <Route element={<AppShell />}>
           {/* MARKET */}
-          <Route path="/" element={<Navigate to="/mt" replace />} />
-          <Route path="/mt" element={<MercadoLocal territoryMode />} />
+          <Route path="/" element={<PreferredAppHome />} />
+          <Route path="/mt" element={<MarketAlias />} />
           <Route path="/market" element={<MercadoLocal />} />
+          {NodeTrialPage && <Route path="/prueba-gestion" element={<NodeTrialPage />} />}
           <Route path="/lua" element={<LuaPage />} />
-          <Route path="/lua/gestionar" element={<LuaPage manage />} />
+          <Route path="/lua/gestionar" element={<ManagementAlias />} />
+          <Route path="/lua/panel" element={<ManagementAlias />} />
           <Route path="/bassi" element={<BassiPage />} />
-          <Route path="/bassi/gestionar" element={<BassiPage manage />} />
+          <Route path="/bassi/gestionar" element={<ManagementAlias />} />
+          <Route path="/bassi/panel" element={<ManagementAlias />} />
           <Route path="/prueba" element={<BookingPreviewPage />} />
           <Route path="/invitacion" element={<AcceptNodeInvitation />} />
           <Route path="/mi-espacio" element={<BusinessWorkspace />} />
+          <Route path="/mi-espacio/n/:slug" element={<BusinessWorkspace manage />} />
           <Route path="/n/:slug" element={<BusinessWorkspace />} />
-          <Route path="/n/:slug/gestionar" element={<BusinessWorkspace manage />} />
+          <Route path="/n/:slug/gestionar" element={<ManagementAlias />} />
+          <Route path="/n/:slug/panel" element={<ManagementAlias />} />
           <Route path="/market/mapa" element={<MercadoLocal />} />
           <Route path="/identity/session" element={<IdentitySessionSigner />} />
           <Route path="/conversacion/:threadId" element={<ConversationView />} />
@@ -92,16 +126,14 @@ export default function App() {
           <Route path="/pedido/:threadId" element={<MercadoLocal />} />
           <Route path="/r/:frequencyId" element={<FrequencyReferenceRoute />} />
 
-          {/* FALCON FULL */}
-          <Route path="/falcon" element={<FalconShell />}>
-            <Route index element={<Navigate to="/falcon/store" replace />} />
-            <Route path="store" element={<FalconStorePage />} />
-            <Route path="skylines" element={<FalconSkylinesPage />} />
-            <Route path="daily" element={<FalconDailyPage />} />
+          <Route path="/skylines" element={<FalconShell />}>
+            <Route index element={<FalconSkylinesPage />} />
             <Route path="capital" element={<FalconCapitalPage />} />
+            <Route path="administrar" element={<SkylinesManagement />} />
             <Route path="propiedad/:propertyId/pieza/:roomNumber" element={<RoomDetailPage />} />
-            <Route path="skylines/propiedad/:propertyId" element={<SkylinesRentalDetailPage />} />
+            <Route path="propiedad/:propertyId" element={<SkylinesRentalDetailPage />} />
           </Route>
+          <Route path="/falcon/*" element={<LegacyFalconRedirect />} />
 
           {/* LEGACY */}
           <Route
@@ -124,10 +156,9 @@ export default function App() {
         </Route>
 
         {/* ALIAS CÓMODOS FALCON */}
-        <Route path="/store" element={<Navigate to="/market?context=store" replace />} />
-        <Route path="/skylines" element={<Navigate to="/falcon/skylines" replace />} />
-        <Route path="/daily" element={<Navigate to="/falcon/daily" replace />} />
-        <Route path="/capital" element={<Navigate to="/falcon/capital" replace />} />
+        <Route path="/store" element={<Navigate to="/market" replace />} />
+        <Route path="/daily" element={<Navigate to="/market" replace />} />
+        <Route path="/capital" element={<Navigate to="/skylines/capital" replace />} />
 
         {/* FALLBACK */}
         <Route path="*" element={<Navigate to="/market" replace />} />

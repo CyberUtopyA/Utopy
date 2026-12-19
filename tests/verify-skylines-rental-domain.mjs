@@ -5,6 +5,13 @@ import { createServer } from "vite";
 const server = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "silent" });
 try {
   const domain = await server.ssrLoadModule("/src/mt/rental.domain.ts");
+  const property={id:'property:managed',kind:'rental.property',attrs:{propertyId:'property:managed',ownerId:'owner:real',name:'Apartamento'}};
+  const landlord=async()=>({role:'landlord',landlordActorId:'actor:owner'}),valid=async()=>({accepted:true,proof:'verified',actorId:'actor:owner'});
+  assert.equal((await domain.manageableRentalProperties([property],{},landlord,valid)).length,1);
+  assert.equal((await domain.manageableRentalProperties([property],{},async()=>({role:'tenant',landlordActorId:'actor:owner'}),valid)).length,0);
+  assert.equal((await domain.manageableRentalProperties([property],{},landlord,async()=>({accepted:false}))).length,0);
+  assert.equal((await domain.manageableRentalProperties([property],{},landlord,async()=>({accepted:true,proof:'verified',actorId:'actor:other'}))).length,0);
+  assert.equal((await domain.manageableRentalProperties([property],{},async()=>({role:'authorized_admin',landlordActorId:'actor:owner'}),valid)).length,1);
   const unit = { id: "unit:1", kind: "rental.unit", attrs: { unitId: "unit:1", propertyId: "property:1", state: "AVAILABLE", revision: 1 } };
   const hold = { id: "hold:1", kind: "rental.hold.created", attrs: { unitId: "unit:1", holdId: "hold:1", revision: 2, expiresAt: "2099-01-01T00:00:00.000Z", occurredAt: "2026-01-01T00:00:00.000Z" } };
   const occupied = { id: "activation:1", kind: "rental.contract.activated", attrs: { unitId: "unit:1", contractId: "contract:1", revision: 3, occurredAt: "2026-01-02T00:00:00.000Z" } };

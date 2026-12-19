@@ -582,6 +582,7 @@ export default function Exitoso() {
         }
         const pending = JSON.parse(raw);
         setPendingState(pending);
+        if(pending.withoutContract)return;
 
         let ownerPicked = pending.ownerRaw || null;
         let ownerSource = null;
@@ -591,7 +592,7 @@ export default function Exitoso() {
           let registry = {};
           try { registry = JSON.parse(localStorage.getItem("skylines.owner.registry") || "{}"); } catch {}
           const liveOwner = mtLiveSnapshot().find((item) => item?.kind === "skylines.owner.profile" && String(item?.id) === String(ownerId));
-          ownerPicked = liveOwner?.attrs || registry?.[ownerId] || { nombreCompleto: "", documento: "", domicilio: "", email: "" };
+          ownerPicked = { ...registry?.[ownerId], ...liveOwner?.attrs };
           ownerSource = liveOwner ? "Identidad Viva" : "registro privado local";
         }
 
@@ -815,6 +816,7 @@ export default function Exitoso() {
 
   const pagareEnabled = !!draftState?.pagare?.enabled;
 
+  if(pendingState?.withoutContract)return <Container><Card><Title>Alquiler mensual sin contrato</Title><StatusText>Verificá el estado del pago con el proveedor. No se generó ningún contrato.</StatusText></Card></Container>;
   return (
     <Container>
       <Card>
@@ -923,7 +925,7 @@ export default function Exitoso() {
           </>
         )}
 
-        {done && <><Row><Button to="/mis-contratos">Mis contratos y renovaciones</Button>{generatedPDF?<SmallBtn onClick={()=>void shareRentalPDF(generatedPDF).then(()=>setStatus('Se cerró el menú de compartir. Confirmá el envío en la aplicación elegida.')).catch(error=>{if(error?.name!=='AbortError')setStatus(error?.message||'No se pudo compartir. El PDF ya está descargado.');})}>Compartir PDF</SmallBtn>:null}<a href={rentalWhatsAppUrl()} target="_blank" rel="noopener noreferrer">Abrir WhatsApp de Mateo</a></Row><FooterNote>Compartí el PDF con WhatsApp y elegí el contacto. Si abrís el chat directamente, adjuntá el archivo descargado. No se envía automáticamente. Tus contratos se conservan en este navegador, con tu identidad; no borres sus datos.</FooterNote><Button to="/falcon/skylines">Volver a Skylines</Button></>}
+        {done && <><Row><Button to="/mis-contratos">Mis contratos y renovaciones</Button>{generatedPDF?<SmallBtn onClick={()=>void shareRentalPDF(generatedPDF).then(()=>setStatus('Se cerró el menú de compartir. Confirmá el envío en la aplicación elegida.')).catch(error=>{if(error?.name!=='AbortError')setStatus(error?.message||'No se pudo compartir. El PDF ya está descargado.');})}>Compartir PDF</SmallBtn>:null}<a href={rentalWhatsAppUrl()} target="_blank" rel="noopener noreferrer">Abrir WhatsApp de Mateo</a></Row><FooterNote>Compartí el PDF con WhatsApp y elegí el contacto. Si abrís el chat directamente, adjuntá el archivo descargado. No se envía automáticamente. Tus contratos se conservan en este navegador, con tu identidad; no borres sus datos.</FooterNote><Button to="/skylines">Volver a Skylines</Button></>}
       </Card>
     </Container>
   );

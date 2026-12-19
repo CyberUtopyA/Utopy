@@ -7,6 +7,7 @@ export function activeEntitlementDVs(allLive: any[], actorId: string, authorized
   if (!actorId) return [];
   const latest = new Map<string, any>();
   for (const dv of allLive) {
+    if (!isTrustedStudioDV(dv)) continue;
     if (!/^(?:studio\.entitlement|subscription\.entitlement|subscription\.active)$/.test(text(dv?.kind))) continue;
     const prior = latest.get(dv.id);
     if (!prior || Number(dv?.meta?.runtimeRevision || dv?.meta?.revision || dv?.attrs?.revision || 0) >= Number(prior?.meta?.runtimeRevision || prior?.meta?.revision || prior?.attrs?.revision || 0)) latest.set(dv.id, dv);
@@ -19,6 +20,11 @@ export function activeEntitlementDVs(allLive: any[], actorId: string, authorized
     return isTrustedStudioDV(dv) && attrs.status === "active" && Number.isFinite(expires) && expires > now
       && (owner === actorId || (!!nodeId && authorizedNodeIds.includes(nodeId)));
   });
+}
+export function activeMarketPass(allLive:any[],actorId:string,nodeId='',now=Date.now()) {
+  return activeEntitlementDVs(allLive,actorId,[],now).find(dv=>
+    text(dv.attrs?.productKey||dv.attrs?.product)==='market-pass'
+    && (!nodeId||!text(dv.attrs?.nodeId)||text(dv.attrs?.nodeId)===nodeId));
 }
 export function humanEntitlementLabel(value: unknown, fallback: string) {
   const label = text(value);

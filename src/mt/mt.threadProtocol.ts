@@ -145,6 +145,8 @@ export type LinkedWorkIntentInput = {
 };
 
 const THREAD_KINDS = new Set([
+  "need.publish","work.quote","agreement.signature","work.status","work.outcome.verified","work.cancelled",
+  'mobility.request','mobility.propose','mobility.accept','mobility.confirm','mobility.start','mobility.complete','mobility.cancel','mobility.reject','mobility.incident','mobility.share','mobility.hold.expired',
   "trade.message",
   "trade.intent.accept",
   "trade.intent.counter",
@@ -796,6 +798,7 @@ function explicitOperationPhase(dv: AnyDV): DerivedThreadState["phase"] | null {
       dv?.attrs?.result,
   );
   const proof = normalized(dv?.attrs?.proof?.status);
+  if (kind.startsWith('mobility.')) { if(status==='held')return 'accepted';if(status==='assigned')return 'planned';if(status==='proposed')return 'proposal';}
   if (status === "disputed" || status === "refund_requested") return "disputed";
   if (status === "cancelled" || status === "canceled") return "cancelled";
   if (status === "in_transit" || status === "en_route") return "in_transit";

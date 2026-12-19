@@ -7,7 +7,7 @@ import { proposeRentalRenewal, respondRentalRenewal } from "../mt/rental.domain"
 import { resolveCurrentIdentityContext } from "../utopy/identityContext";
 import { formatRentalMoney } from "../utils/rentalProperty";
 
-export function MyContractsContent({ onClose }: { onClose?: () => void }) {
+export function MyContractsContent({ onClose,embedded=false }: { onClose?: () => void;embedded?:boolean }) {
   const navigate = useNavigate();
   const [items, setItems] = useState<PrivateContract[]>([]);
   const [error, setError] = useState("");
@@ -21,9 +21,9 @@ export function MyContractsContent({ onClose }: { onClose?: () => void }) {
   const eventsByContract = useMemo(() => new Map(items.map((item) => [item.contractId, live.filter((dv) => String(dv?.attrs?.contractId || dv?.attrs?.previousContractId || "") === item.contractId)])), [items, live]);
   const propose = async (item: PrivateContract) => { if (!start || !end || end <= start) { setError("Elegí una nueva vigencia válida."); return; } try { setBusy(true); setError(""); await proposeRentalRenewal({ propertyId: item.propertyId, unitId: item.roomId, previousContractId: item.contractId, periodStart: start, periodEnd: end, terms: { canon: item.document?.contrato?.canon, moneda: item.document?.contrato?.moneda }, allLive: live }); setRenewing(""); } catch (cause: any) { setError(cause?.message || "No se pudo proponer la renovación."); } finally { setBusy(false); } };
   const answer = async (item: PrivateContract, proposal: any, accept: boolean) => { const role = actorId === item.landlordActorId ? "owner" : actorId === item.tenantActorId ? "tenant" : null; if (!role) return; try { setBusy(true); setError(""); const result = await respondRentalRenewal({ renewalId: proposal.id, role, accept, allLive: live }); if (result?.dv?.kind === "rental.renewal.activated") { const contractId = String(result.dv.attrs?.contractId || ""); const document = { ...item.document, contrato: { ...(item.document?.contrato || {}), inicio: proposal.attrs?.periodStart, fin: proposal.attrs?.periodEnd }, renewal: { previousContractId: item.contractId, renewalId: proposal.id } }; await createPrivateContract({ contractId, state: "active", ownerId: item.ownerId, propertyId: item.propertyId, roomId: item.roomId, landlordActorId: item.landlordActorId, tenantActorId: item.tenantActorId, authorizedAdminActorIds: item.authorizedAdminActorIds, document }); await freezePrivateContract(contractId, "active"); setItems(await listMyPrivateContracts()); } } catch (cause: any) { setError(cause?.message || "No se pudo responder a la renovación."); } finally { setBusy(false); } };
-  return <div className="max-h-[92dvh] w-full max-w-5xl overflow-y-auto rounded-[32px] border border-white/80 bg-white/95 p-6 text-slate-950 shadow-[0_24px_80px_rgba(40,50,90,.2)] backdrop-blur-xl sm:p-8">
+  return <div style={embedded?{maxHeight:'none',overflow:'visible',padding:0,border:0,boxShadow:'none'}:undefined} className="max-h-[92dvh] w-full max-w-5xl overflow-y-auto rounded-[32px] border border-white/80 bg-white/95 p-6 text-slate-950 shadow-[0_24px_80px_rgba(40,50,90,.2)] backdrop-blur-xl sm:p-8">
     <div>
-      <span className="text-xs font-black uppercase tracking-[.16em] text-cyan-700">Falcon Skylines · privado</span>
+      <span className="text-xs font-black uppercase tracking-[.16em] text-cyan-700">Skylines · privado</span>
       <div className="flex items-start justify-between gap-3"><h1 className="mt-2 text-3xl font-black tracking-tight">Mis contratos</h1>{onClose ? <button type="button" onClick={onClose} aria-label="Cerrar" className="grid h-10 w-10 place-items-center rounded-full bg-white shadow"><X size={20}/></button> : null}</div>
       <p className="mt-2 flex items-center gap-2 text-sm text-slate-500"><ShieldCheck size={16}/>Solo ves documentos donde tu Identidad Viva participa.</p>
       {error ? <p className="mt-6 rounded-2xl bg-rose-50 p-4 text-sm font-bold text-rose-700">{error}</p> : null}

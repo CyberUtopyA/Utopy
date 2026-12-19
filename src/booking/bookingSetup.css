@@ -1,0 +1,15 @@
+﻿.ub-node-activation [hidden]{display:none!important}
+.ub-node-activation>div:not([hidden]){display:grid;gap:18px}
+.ub-activation-brand{display:grid;grid-template-columns:minmax(90px,126px) minmax(0,1fr);gap:16px;align-items:center}
+.ub-activation-media{display:grid;gap:5px;min-width:0}
+.ub-image-choice{position:relative;display:grid!important;place-content:center;justify-items:center;gap:8px;min-height:110px;overflow:hidden;border:1px dashed #bbab96;border-radius:20px;background:#f2ece2;color:#67543b;cursor:pointer}
+.ub-image-choice.is-square{aspect-ratio:1;min-height:0}
+.ub-image-choice img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ub-image-choice input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.ub-image-choice:focus-within{outline:2px solid #947141;outline-offset:3px}
+.ub-crop input{width:100%}
+.ub-activation-templates,.utopy-capacity-groups{display:flex;gap:8px;flex-wrap:wrap;margin-block:8px}
+.ub-activation-templates button,.utopy-capacity-groups button{display:grid;place-items:center;gap:6px;min-height:44px;border:1px solid #ddd2c1;border-radius:14px;background:#fcfaf6;color:#554737;padding:10px;cursor:pointer;font:inherit}
+.ub-activation-templates button{flex:1 1 110px;overflow:hidden}
+.ub-activation-templates img{width:100%;height:62px;object-fit:cover;border-radius:9px}
+.ub-activation-templates button[aria-pressed=true],.utopy-capacity-groups button[aria-pressed=true]{background:#eee2cf;border-color:#a3875f}

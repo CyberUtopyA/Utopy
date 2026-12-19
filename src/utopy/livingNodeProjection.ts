@@ -58,9 +58,10 @@ export function isPublicLivingDV(dv: any) {
   const sensitivity = text(dv?.meta?.sensitivity).toLowerCase();
   if (sensitivity === "private" || sensitivity === "sensitive") return false;
   const declared = scopes(dv);
+  if(dv?.kind==='node.location'&&(!declared.includes('public')||dv?.attrs?.publicLocation!==true))return false;
   if (declared.some((scope) => /private|participant|relationship/.test(scope))) return false;
   if (declared.some((scope) => scope === "public" || scope.startsWith("territory:"))) return true;
-  return /product|producto|offer|profile|manifest|catalog\.source|capability|organization|mt:nodo|node\.public|presence\.public|work\.outcome|material/.test(text(dv?.kind).toLowerCase());
+  return /product|producto|offer|profile|manifest|catalog\.source|capability|organization|mt:nodo|node\.public|node\.location|presence\.public|work\.outcome|material/.test(text(dv?.kind).toLowerCase());
 }
 
 function identity(dv: any) {
@@ -154,7 +155,7 @@ export function projectLivingNodes(allLive: any[]): LivingNodeProjection[] {
     const offers = related.filter((dv) => /offer/.test(text(dv?.kind).toLowerCase()) && !/credit|payment/.test(text(dv?.kind).toLowerCase()));
     const needs = related.filter((dv) => /intent|need|demand|composition\.publish/.test(text(dv?.kind).toLowerCase()) && text(dv?.attrs?.interactionRole, dv?.attrs?.intent?.mode).toLowerCase() !== "offer");
     const capabilities = Array.from(new Map(related.flatMap(capabilityEntries).map((cap) => [norm(cap.id || cap.label), cap])).values());
-    const presenceSource = related.find((dv) => /presence/.test(text(dv?.kind).toLowerCase())) || source;
+    const presenceSource = related.find((dv) => dv.kind === "node.location") || related.find((dv) => /presence/.test(text(dv?.kind).toLowerCase())) || source;
     const geo = safeGeo(presenceSource);
     const identitySource = /profile|manifest|catalog\.source|organization|mt:nodo|node\.public/.test(text(source?.kind).toLowerCase());
     const avatarRef = text(sourceAttrs.avatarRef, sourceAttrs.avatar, sourceAttrs.sellerAvatar, sourceAttrs.storeLogo, sourceAttrs.logo, identitySource ? sourceAttrs.photo : "", identitySource ? sourceAttrs.image : "");

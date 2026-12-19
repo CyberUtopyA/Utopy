@@ -21,3 +21,27 @@
 .living-booking .lb-shelf-toolbar button{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:.875rem}
 .living-booking .lb-card-carousel.lb-card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));overflow:visible}
 .living-booking .lb-card-grid .lb-edit-card{width:100%;min-width:0}
+.living-booking .lb-card-grid .lb-edit-card strong{overflow-wrap:anywhere;line-height:1.4;font-size:14px}
+.living-booking .lb-card-grid .lb-edit-card{box-sizing:border-box;box-shadow:none;min-height:158px}
+.living-booking .lb-editor-popup .lb-popup-content label{display:grid;gap:8px;margin:16px 0;font-size:13px;line-height:1.5}
+.living-booking .lb-editor-popup .lb-popup-content label:has(input[type=checkbox]){display:flex;align-items:flex-start;gap:10px}
+.living-booking .lb-editor-popup .lb-popup-content :is(input,select,textarea){box-sizing:border-box;width:100%;min-width:0;font-size:16px}
+.living-booking .lb-editor-popup .lb-popup-content input[type=checkbox]{width:20px;height:20px;min-height:20px;flex:none;margin:0}
+.living-booking .lb-editor-popup .lb-popup-content summary{min-height:44px;display:flex;align-items:center;font-size:14px;cursor:pointer}
+.living-booking .lb-editor-popup header,.living-booking .lb-editor-popup footer{position:sticky;z-index:2}
+.living-booking .lb-editor-popup header{top:0}.living-booking .lb-editor-popup footer{bottom:0}
+@media(max-width:600px){
+ .living-booking .lb-card-carousel.lb-card-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px 0 20px}
+ .living-booking .lb-card-carousel .lb-edit-card{min-height:150px;padding:14px 12px;border-radius:18px;gap:9px;max-width:100%}
+ .living-booking .lb-edit-card img,.living-booking .lb-card-symbol{width:46px;height:46px;border-radius:14px}
+ .living-booking .lb-edit-card small{font-size:11px;line-height:1.5}
+ .living-booking .lb-shelf-toolbar{gap:8px;font-size:13px;flex-wrap:wrap}
+ .living-booking .lb-shelf-toolbar button{font-size:12px;padding:8px 10px}
+ .living-booking .lb-editor-popup{box-sizing:border-box;width:100vw;max-width:100vw;max-height:100dvh;height:100dvh;margin:0;border:0;border-radius:0}
+ .living-booking .lb-editor-popup header,.living-booking .lb-editor-popup footer{padding:14px 18px}
+ .living-booking .lb-editor-popup header h2{font:600 18px/1.35 Inter,system-ui,sans-serif;overflow-wrap:anywhere}
+ .living-booking .lb-popup-content{padding:4px 18px 24px}
+ .living-booking .lb-editor-popup footer{padding-bottom:calc(14px + env(safe-area-inset-bottom));gap:12px}
+ .living-booking .lb-editor-popup footer small{font-size:11px;line-height:1.5}
+ .living-booking .lb-editor-popup footer button{min-width:86px;min-height:44px}
+}

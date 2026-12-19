@@ -1,0 +1,48 @@
+LUA + BASSI - INVITACIONES DESDE EL PANEL
+
+Instalar juntos el backend y la web de esta entrega.
+
+BACKEND PRIVADO
+Extraer el ZIP SERVIDOR en /home/utopvrge/utopy-node, fuera de public_html.
+Conservar .private, bases de datos, claves y configuracion existente.
+Reiniciar la misma aplicacion Node de cPanel, inicio app.cjs.
+Las dependencias no cambian: esta actualizacion no requiere reinstalarlas.
+
+WEB PUBLICA
+Extraer el ZIP WEB en /public_html/market, junto al index.html actual.
+Conservar API, .htaccess y configuraciones del hosting.
+Los ZIP usan rutas Linux y permisos: carpetas 0755, archivos 0644.
+
+CREAR EL ENLACE
+Desde el dispositivo propietario: Mi espacio > negocio > Configuracion >
+Compartir mi negocio > Entregar administracion > Invitar y listo.
+Marcar el consentimiento y pulsar Crear invitacion privada.
+Si aparece Conectar entrega automatica, autorizar y pulsarlo primero.
+El panel sincroniza la autorizacion firmada con el servidor, sin descargar
+ni instalar manifiestos manualmente. Luego permite crear y copiar el enlace.
+
+La destinataria abre el enlace en el navegador donde usa su cuenta/PWA,
+confirma su celular y contrasena, y pulsa Aceptar y gestionar.
+El servidor guarda su recuperacion cifrada y la vincula al permiso aceptado.
+Puede ingresar despues con esos datos desde otro dispositivo sin reutilizar
+la invitacion. La app recuerda su nodo al abrirse; MS Market permite volver
+al mercado. Cerrar la app conserva la identidad en ese dispositivo.
+Si borra los datos del sitio o cambia de dispositivo, debe ingresar otra vez.
+Si esa identidad esta en otro equipo, recuperarla antes de aceptar.
+No crear otra identidad para sustituir una cuenta existente ni compartir
+la contrasena del propietario. El permiso queda en su propia identidad.
+El enlace vence en 48 horas y se acepta por una sola identidad.
+Da administracion de agenda, servicios y fotos por un ano; se puede revocar.
+No transfiere propiedad ni permite pagos.
+
+Si vuelve a aparecer Falta instalar en el servidor el manifiesto firmado,
+verificar que se actualizaron AMBOS ZIP y se reinicio el backend privado.
+La entrega no genera una invitacion ni concede permisos hasta que el
+propietario la autoriza en su panel.
+
+ACCESO PERSISTENTE - ENTREGA 20261203
+Instalar backend y web de esta misma entrega. Comprobar en
+https://market.utopy.live/api/living-booking que accessRevision sea 3.
+Los permisos se renuevan con el servidor al abrir Mi espacio y al volver
+a la app. Una revocacion o vencimiento impide administrar.
+No hay contrasenas ni invitaciones privadas incorporadas en estos ZIP.

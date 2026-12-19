@@ -1,0 +1,6 @@
+{
+  "publicOrigin": "https://market.utopy.live",
+  "allowNodeEnrollment": true,
+  "allowLoopbackEnrollment": true,
+  "maxNodes": 1000
+}

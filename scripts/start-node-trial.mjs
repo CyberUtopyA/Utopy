@@ -1,0 +1,21 @@
+import {mkdirSync,readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {homedir} from 'node:os';
+import {createServer as httpServer} from 'node:http';
+import {createServer as viteServer} from 'vite';
+import {createLocalTrial} from '../server/booking/local-trial.mjs';
+import {validateBookingConfig} from '../src/booking/contracts.mjs';
+const arg=name=>process.argv.find(v=>v.startsWith(`--${name}=`))?.split('=').slice(1).join('=');
+const lua=arg('lua-phone'),bassi=arg('bassi-phone');if(!lua||!bassi||lua===bassi)throw Error('Usa --lua-phone=+595... --bassi-phone=+595... con numeros distintos.');
+const port=Number(arg('port')||5180);if(!Number.isInteger(port)||port<1024||port>65535)throw Error('INVALID_PORT');
+const origin='http://127.0.0.1:'+port,directory=arg('data-dir')||join(homedir(),'.utopy-local-trial');mkdirSync(directory,{recursive:true,mode:0o700});
+const publishedMediaSeeds=[{nodeId:'node:simulation:bassi',slug:'bassi',feed:JSON.parse(readFileSync(new URL('../public/assets/node-media/bassi/feed.json',import.meta.url),'utf8'))}];
+const trial=createLocalTrial({publishedMediaSeeds,path:join(directory,'trial.sqlite'),origin,accounts:[{phone:lua,nodeId:'node:simulation:lua',name:'LUA · prueba'},{phone:bassi,nodeId:'node:simulation:bassi',name:'Bassi · prueba'}]});
+for(const [id,name,preset] of [['lua','LUA · prueba','lua-editorial-spa'],['bassi','Bassi · prueba','bassi-editorial-salon']]){const nodeId=`node:simulation:${id}`;if(!trial.store.db.prepare('SELECT node_id FROM living_booking_configs WHERE node_id=?').get(nodeId)){const config=validateBookingConfig({schema:'utopy.living-booking/1',nodeId,name,timeZone:'America/Asuncion',confirmation:'approval',slotMinutes:15,resources:[],services:[],gallery:[],presentation:{preset},simulation:true,nonTradable:true});trial.store.db.prepare('INSERT INTO living_booking_configs VALUES(?,?,?)').run(nodeId,1,JSON.stringify(config));}}
+const server=httpServer(trial.handler);await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const vite=await viteServer({cacheDir:'node_modules/.vite/local-trial-'+port,server:{host:'127.0.0.1',port,strictPort:true,proxy:{'/api/trial':{target:`http://127.0.0.1:${server.address().port}`,changeOrigin:false}}}});await vite.listen();
+console.log('\nPRUEBA LOCAL — sin datos ni operaciones reales\n'+origin+'/prueba-gestion\n');
+for(const account of trial.initial)console.log(`${account.name}\nCelular: ${account.phone}\nContraseña temporal: ${account.password}\n`);
+if(!trial.initial.length)console.log('Se conservan tus contraseñas anteriores. Puedes cambiarlas dentro de la prueba.');
+console.log('Los premios deben configurarse expresamente. La prueba no publica en Micelio ni envía SMS.');
+for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{await vite.close();server.closeAllConnections();await new Promise(r=>server.close(r));trial.close();process.exit(0);});

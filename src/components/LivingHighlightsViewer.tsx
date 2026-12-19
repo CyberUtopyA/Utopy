@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import type { LivingHighlight, HighlightPreferences, HighlightAction } from "../social/livingHighlights";
 import { resolveLivingNode } from "../utopy/livingNodeProjection";
 
-export default function LivingHighlightsViewer({ session, highlights, allLive, preferences, onPreferences, onClose, offline }: { session: string[]; highlights: LivingHighlight[]; allLive: any[]; preferences: HighlightPreferences; onPreferences: (next: HighlightPreferences) => void; onClose: () => void; offline: boolean }) {
+export default function LivingHighlightsViewer({ session, highlights, allLive, preferences, onPreferences, onClose, offline, onOpenAction }: { session: string[]; highlights: LivingHighlight[]; allLive: any[]; preferences: HighlightPreferences; onPreferences: (next: HighlightPreferences) => void; onClose: () => void; offline: boolean; onOpenAction?:(highlight:LivingHighlight,ref:HighlightAction)=>boolean }) {
   const [index, setIndex] = useState(0); const [menu, setMenu] = useState(false); const [ar, setAr] = useState(false); const [notice, setNotice] = useState("");
   const root = useRef<HTMLDivElement>(null); const video = useRef<HTMLVideoElement>(null); const touch = useRef<{x:number;y:number} | null>(null); const wheel = useRef(0);
   const navigate = useNavigate(); const location = useLocation();
@@ -12,11 +12,12 @@ export default function LivingHighlightsViewer({ session, highlights, allLive, p
   const next = highlights.find((h) => h.highlightId === session[index + 1]);
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const advance = (delta: number) => { setIndex((i) => Math.max(0, Math.min(session.length, i + delta))); setMenu(false); setAr(false); setNotice(""); };
-  useEffect(() => { const previous = document.activeElement as HTMLElement | null; const overflow = document.body.style.overflow; document.body.style.overflow = "hidden"; root.current?.focus(); return () => { document.body.style.overflow = overflow; previous?.focus(); }; }, []);
+  useEffect(() => { const previous = document.activeElement as HTMLElement | null; const overflow = document.body.style.overflow; document.body.style.overflow = "hidden"; root.current?.focus({preventScroll:true}); return () => { document.body.style.overflow = overflow; previous?.focus({preventScroll:true}); }; }, []);
   useEffect(() => { if (current && !preferences.seen[current.highlightId]) onPreferences({ ...preferences, seen: { ...preferences.seen, [current.highlightId]: Date.now() } }); }, [current?.highlightId, preferences, onPreferences]);
   useEffect(() => { if (next?.mediaType !== "image" || !next.mediaRef) return; const image = new Image(); image.src = next.mediaRef; return () => { image.src = ""; }; }, [next?.mediaRef]);
   useEffect(() => { const hidden = () => { if (document.hidden) video.current?.pause(); }; document.addEventListener("visibilitychange", hidden); return () => document.removeEventListener("visibilitychange", hidden); }, []);
   const action = async (ref: HighlightAction) => {
+    if(current&&onOpenAction?.(current,ref)){onClose();return;}
     if (ref.kind === "ar") { try { await import("@google/model-viewer"); setAr(true); } catch { setNotice("No se pudo abrir AR. Podés ver la ficha."); } return; }
     if (ref.kind === "mo" && current) { const node = resolveLivingNode(current.nodeId, allLive); if (node) { const { openMOWithLivingNode } = await import("../mt/mo.capabilityBridge"); openMOWithLivingNode(node, location.pathname + location.search); onClose(); } return; }
     if (ref.path) { onClose(); navigate(ref.path, { state: { returnTo: location.pathname + location.search, scrollY: window.scrollY } }); }
@@ -27,10 +28,10 @@ export default function LivingHighlightsViewer({ session, highlights, allLive, p
       if (e.key === "Escape") { e.stopPropagation(); onClose(); }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); advance(e.key === "ArrowDown" ? 1 : -1); }
       if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); advance(e.key === "ArrowRight" ? 1 : -1); }
-      if (e.key === "Tab") { const elements = root.current?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], video[controls], [tabindex="0"]'); if (!elements?.length) return; const first = elements[0], last = elements[elements.length - 1]; if (e.shiftKey && (document.activeElement === first || document.activeElement === root.current)) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }
+      if (e.key === "Tab") { const elements = root.current?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], video[controls], [tabindex="0"]'); if (!elements?.length) return; const first = elements[0], last = elements[elements.length - 1]; if (e.shiftKey && (document.activeElement === first || document.activeElement === root.current)) { e.preventDefault(); last.focus({preventScroll:true}); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus({preventScroll:true}); } }
     }} onWheel={(e) => { if (Math.abs(e.deltaY) < 25 || Date.now() - wheel.current < 500 || (e.target as HTMLElement).closest(".lh-copy, .lh-menu")) return; wheel.current = Date.now(); advance(e.deltaY > 0 ? 1 : -1); }}>
       <div className="lh-story-progress" aria-hidden="true">{session.map((id, position) => <span key={id} data-seen={position <= index}/>)}</div>
-      <header className="lh-viewer-header"><div>{current?.avatarRef ? <img src={current.avatarRef} alt=""/> : <span>⌁</span>}<div><b>{current?.nodeName || "Novedades"}</b>{current ? <small>{new Date(current.createdAt).toLocaleDateString("es-PY", { day: "numeric", month: "short" })}</small> : null}</div></div><button type="button" aria-label="Cerrar novedades" onClick={onClose}>✕</button></header>
+      <header className="lh-viewer-header"><div>{current?.avatarRef ? <img src={current.avatarRef} alt=""/> : <span>⌁</span>}<div><b>{current?.nodeName || "Novedades"}</b>{current && current.createdAt > 0 ? <small>{new Date(current.createdAt).toLocaleDateString("es-PY", { day: "numeric", month: "short" })}</small> : null}</div></div><button type="button" aria-label="Cerrar novedades" onClick={onClose}>✕</button></header>
       {offline ? <p className="lh-status">◌ Mostrando lo último que conocemos.</p> : null}
       {current ? <>
         <div className="lh-media" onTouchStart={(e) => { touch.current = {x:e.touches[0].clientX,y:e.touches[0].clientY}; }} onTouchEnd={(e) => { if (touch.current == null) return; const dx = touch.current.x - e.changedTouches[0].clientX; const dy = touch.current.y - e.changedTouches[0].clientY; const delta = Math.abs(dx)>Math.abs(dy)?dx:dy; touch.current = null; if (Math.abs(delta) > 55) advance(delta > 0 ? 1 : -1); }}>

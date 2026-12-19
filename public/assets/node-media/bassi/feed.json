@@ -1,0 +1,181 @@
+{
+    "schema":  "utopy.node.published-media/1",
+    "nodeSlug":  "bassi",
+    "posts":  [
+                  {
+                      "id":  "bassi-limpieza-facial",
+                      "title":  "Limpieza facial",
+                      "description":  "",
+                      "layout":  "story",
+                      "status":  "published",
+                      "order":  1,
+                      "assets":  [
+                                     {
+                                         "id":  "1549d328b18aa3e249f8dff187e8772c387729a1b61d9e4be15cfc9edec5584c",
+                                         "kind":  "video",
+                                         "url":  "/assets/node-media/bassi/videos/bassi-limpieza-facial.mp4",
+                                         "poster":  "/assets/node-media/bassi/posters/bassi-limpieza-facial.webp",
+                                         "checksum":  "1549d328b18aa3e249f8dff187e8772c387729a1b61d9e4be15cfc9edec5584c",
+                                         "mime":  "video/mp4",
+                                         "durationSeconds":  49.7
+                                     }
+                                 ],
+                      "assetIds":  [
+                                       "1549d328b18aa3e249f8dff187e8772c387729a1b61d9e4be15cfc9edec5584c"
+                                   ],
+                      "cover":  "/assets/node-media/bassi/cards/bassi-limpieza-facial-card.webp",
+                      "coverId":  "7e769bc7e49bc1cef7bcb11ceb8c541d2cc862a07fb6ee898b550bc19fcd3457",
+                      "referenceId":  "limpieza-facial",
+                      "referenceType":  "service",
+                      "version":  1,
+                      "coverAsset":  {
+                                         "id":  "7e769bc7e49bc1cef7bcb11ceb8c541d2cc862a07fb6ee898b550bc19fcd3457",
+                                         "kind":  "image",
+                                         "url":  "/assets/node-media/bassi/cards/bassi-limpieza-facial-card.webp",
+                                         "poster":  "/assets/node-media/bassi/cards/bassi-limpieza-facial-card.webp",
+                                         "checksum":  "7e769bc7e49bc1cef7bcb11ceb8c541d2cc862a07fb6ee898b550bc19fcd3457",
+                                         "mime":  "image/webp"
+                                     }
+                  },
+                  {
+                      "id":  "bassi-permanente-rizos",
+                      "title":  "Permanente y rizos",
+                      "description":  "",
+                      "layout":  "story",
+                      "status":  "published",
+                      "order":  2,
+                      "assets":  [
+                                     {
+                                         "id":  "9144140f0207d8db59bfc067764ff3d2e66539f31208ab744a6484e366462385",
+                                         "kind":  "video",
+                                         "url":  "/assets/node-media/bassi/videos/bassi-permanente-rizos.mp4",
+                                         "poster":  "/assets/node-media/bassi/posters/bassi-permanente-rizos.webp",
+                                         "checksum":  "9144140f0207d8db59bfc067764ff3d2e66539f31208ab744a6484e366462385",
+                                         "mime":  "video/mp4",
+                                         "durationSeconds":  54
+                                     }
+                                 ],
+                      "assetIds":  [
+                                       "9144140f0207d8db59bfc067764ff3d2e66539f31208ab744a6484e366462385"
+                                   ],
+                      "cover":  "/assets/node-media/bassi/cards/bassi-permanente-rizos-card.webp",
+                      "coverId":  "736bc0acd7c1058caf69520609a3a0732c7fc954e2ba5809855cfd9a777b3365",
+                      "referenceId":  "permanente-rizos",
+                      "referenceType":  "service",
+                      "version":  1,
+                      "coverAsset":  {
+                                         "id":  "736bc0acd7c1058caf69520609a3a0732c7fc954e2ba5809855cfd9a777b3365",
+                                         "kind":  "image",
+                                         "url":  "/assets/node-media/bassi/cards/bassi-permanente-rizos-card.webp",
+                                         "poster":  "/assets/node-media/bassi/cards/bassi-permanente-rizos-card.webp",
+                                         "checksum":  "736bc0acd7c1058caf69520609a3a0732c7fc954e2ba5809855cfd9a777b3365",
+                                         "mime":  "image/webp"
+                                     }
+                  },
+                  {
+                      "id":  "bassi-alisado",
+                      "title":  "Alisado profesional",
+                      "description":  "",
+                      "layout":  "story",
+                      "status":  "published",
+                      "order":  3,
+                      "assets":  [
+                                     {
+                                         "id":  "e40df4f4ee298f8fd36f7265ad487f1284b3b3d3088b0626074e7c33b5090f4a",
+                                         "kind":  "video",
+                                         "url":  "/assets/node-media/bassi/videos/bassi-alisado.mp4",
+                                         "poster":  "/assets/node-media/bassi/posters/bassi-alisado.webp",
+                                         "checksum":  "e40df4f4ee298f8fd36f7265ad487f1284b3b3d3088b0626074e7c33b5090f4a",
+                                         "mime":  "video/mp4",
+                                         "durationSeconds":  44
+                                     }
+                                 ],
+                      "assetIds":  [
+                                       "e40df4f4ee298f8fd36f7265ad487f1284b3b3d3088b0626074e7c33b5090f4a"
+                                   ],
+                      "cover":  "/assets/node-media/bassi/cards/bassi-alisado-card.webp",
+                      "coverId":  "f192fb7c06782ae2ab844309189f7b8affa4cb3a44188ff13acb2dc24612a370",
+                      "referenceId":  "alisado",
+                      "referenceType":  "service",
+                      "version":  1,
+                      "coverAsset":  {
+                                         "id":  "f192fb7c06782ae2ab844309189f7b8affa4cb3a44188ff13acb2dc24612a370",
+                                         "kind":  "image",
+                                         "url":  "/assets/node-media/bassi/cards/bassi-alisado-card.webp",
+                                         "poster":  "/assets/node-media/bassi/cards/bassi-alisado-card.webp",
+                                         "checksum":  "f192fb7c06782ae2ab844309189f7b8affa4cb3a44188ff13acb2dc24612a370",
+                                         "mime":  "image/webp"
+                                     }
+                  },
+                  {
+                      "id":  "bassi-cortes",
+                      "title":  "Cortes y estilos",
+                      "description":  "",
+                      "layout":  "story",
+                      "status":  "published",
+                      "order":  4,
+                      "assets":  [
+                                     {
+                                         "id":  "cf44458c067c544bbacada146d73d31b882d4606e7505090ad8ec881b46fc8fe",
+                                         "kind":  "video",
+                                         "url":  "/assets/node-media/bassi/videos/bassi-cortes.mp4",
+                                         "poster":  "/assets/node-media/bassi/posters/bassi-cortes.webp",
+                                         "checksum":  "cf44458c067c544bbacada146d73d31b882d4606e7505090ad8ec881b46fc8fe",
+                                         "mime":  "video/mp4",
+                                         "durationSeconds":  70.4
+                                     }
+                                 ],
+                      "assetIds":  [
+                                       "cf44458c067c544bbacada146d73d31b882d4606e7505090ad8ec881b46fc8fe"
+                                   ],
+                      "cover":  "/assets/node-media/bassi/cards/bassi-cortes-card.webp",
+                      "coverId":  "68ef3aa986efde8b88e8b5be4be26552ff7f7a4319f6be6f2a9a714f2f1133e2",
+                      "referenceId":  "cortes",
+                      "referenceType":  "service",
+                      "version":  1,
+                      "coverAsset":  {
+                                         "id":  "68ef3aa986efde8b88e8b5be4be26552ff7f7a4319f6be6f2a9a714f2f1133e2",
+                                         "kind":  "image",
+                                         "url":  "/assets/node-media/bassi/cards/bassi-cortes-card.webp",
+                                         "poster":  "/assets/node-media/bassi/cards/bassi-cortes-card.webp",
+                                         "checksum":  "68ef3aa986efde8b88e8b5be4be26552ff7f7a4319f6be6f2a9a714f2f1133e2",
+                                         "mime":  "image/webp"
+                                     }
+                  },
+                  {
+                      "id":  "bassi-cronograma",
+                      "title":  "Tratamientos capilares",
+                      "description":  "",
+                      "layout":  "story",
+                      "status":  "published",
+                      "order":  5,
+                      "assets":  [
+                                     {
+                                         "id":  "71e732b19a53f6a16d0cfc7c2e118c160ef46ea1cc2cc6018adaf26fc520f446",
+                                         "kind":  "video",
+                                         "url":  "/assets/node-media/bassi/videos/bassi-cronograma.mp4",
+                                         "poster":  "/assets/node-media/bassi/posters/bassi-cronograma.webp",
+                                         "checksum":  "71e732b19a53f6a16d0cfc7c2e118c160ef46ea1cc2cc6018adaf26fc520f446",
+                                         "mime":  "video/mp4",
+                                         "durationSeconds":  14.7
+                                     }
+                                 ],
+                      "assetIds":  [
+                                       "71e732b19a53f6a16d0cfc7c2e118c160ef46ea1cc2cc6018adaf26fc520f446"
+                                   ],
+                      "cover":  "/assets/node-media/bassi/cards/bassi-cronograma-card.webp",
+                      "coverId":  "e46076e95ab0587c69fa1b8d32d8d74511e7c8b7634ec54c1ca1ebaf41bf9ca2",
+                      "referenceId":  "tratamientos-capilares",
+                      "referenceType":  "service",
+                      "version":  1,
+                      "coverAsset":  {
+                                         "id":  "e46076e95ab0587c69fa1b8d32d8d74511e7c8b7634ec54c1ca1ebaf41bf9ca2",
+                                         "kind":  "image",
+                                         "url":  "/assets/node-media/bassi/cards/bassi-cronograma-card.webp",
+                                         "poster":  "/assets/node-media/bassi/cards/bassi-cronograma-card.webp",
+                                         "checksum":  "e46076e95ab0587c69fa1b8d32d8d74511e7c8b7634ec54c1ca1ebaf41bf9ca2",
+                                         "mime":  "image/webp"
+                                     }
+                  }
+              ]
+}

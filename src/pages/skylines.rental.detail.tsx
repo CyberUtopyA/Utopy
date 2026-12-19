@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Building2, Check, MapPin } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { mtLiveSnapshot, mtLiveSubscribe } from "../mt/mt.liveStore";
 import { projectRentalProperties } from "../mt/rental.domain";
 import { asRentalMoneyNumber, formatRentalMoney } from "../utils/rentalProperty";
@@ -17,12 +17,12 @@ export default function SkylinesRentalDetailPage() {
 
   const openUnit = (reserve = false) => {
     if (!selected) return;
-    navigate(`/falcon/propiedad/${encodeURIComponent(property.id)}/pieza/${encodeURIComponent(String(selected.number))}`, {
+    navigate(`/skylines/propiedad/${encodeURIComponent(property.id)}/pieza/${encodeURIComponent(String(selected.number))}`, {
       state: { propertyId: property.id, room: selected, name: property.name, price: selected.price, currency: selected.currency, image: selected.image || property.image, location: property.location, description: property.description, owner: property.owner_id || property.ownerId, city: property.city || "", address: property.address || "", reserveDirect: reserve },
     });
   };
 
-  return <main className="mx-auto max-w-6xl space-y-6 pb-8">
+  return <main className="mx-auto max-w-6xl space-y-6 pb-8"><div className="flex justify-end"><Link className="utopy-button" to={'/skylines/administrar?property='+encodeURIComponent(property.id)}>Gestionar apartamentos</Link></div>
     <section className="overflow-hidden rounded-[32px] border border-slate-200 bg-white shadow-[0_24px_80px_rgba(15,23,42,.1)] lg:grid lg:grid-cols-[1.15fr_.85fr]">
       <div className="min-h-[320px] bg-slate-100">{property.image ? <img src={property.image} alt={property.name} className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center"><Building2 size={38}/></div>}</div>
       <div className="p-6 sm:p-8">
@@ -42,7 +42,7 @@ export default function SkylinesRentalDetailPage() {
       const available = room.available === true;
       const contractPrice = asRentalMoneyNumber(room.longTermPrice ?? room.contractPrice);
       return <button key={room.id} type="button" disabled={!available} onClick={() => setSelectedId(String(room.id))} className={`rounded-[24px] border p-5 text-left transition ${chosen ? "border-cyan-400 bg-cyan-50 shadow-lg" : "border-slate-200 bg-white hover:border-cyan-200"} disabled:cursor-not-allowed disabled:opacity-55`}>
-        <div className="flex items-center justify-between"><strong>Unidad {room.number}</strong>{chosen ? <Check size={18} className="text-cyan-700"/> : null}</div>
+        {room.image&&<img src={room.image} alt={`Unidad ${room.number}`} loading="lazy" className="mb-3 h-36 w-full rounded-2xl object-cover"/>}<div className="flex items-center justify-between"><strong>Unidad {room.number}</strong>{chosen ? <Check size={18} className="text-cyan-700"/> : null}</div>
         {room.floor ? <p className="mt-2 text-xs font-bold text-slate-500">{room.floor}</p> : null}
         <strong className="mt-4 block text-lg">{formatRentalMoney(room.price, room.currency)} / mes</strong>
         {contractPrice != null && Number(room.minimumMonthsForLongTermPrice || 0) > 0 ? <span className="mt-1 block text-xs font-black text-cyan-700">{formatRentalMoney(contractPrice, room.currency)} con contrato de {room.minimumMonthsForLongTermPrice}+ meses</span> : null}
@@ -50,6 +50,6 @@ export default function SkylinesRentalDetailPage() {
         {available ? <span className="mt-4 inline-block rounded-full bg-slate-950 px-4 py-2 text-xs font-black text-white">Seleccionar</span> : null}
       </button>;
     })}</div></section>
-    <div className="sticky bottom-24 z-20 flex justify-end gap-2"><button disabled={!selected} onClick={() => openUnit(false)} className="min-h-14 rounded-2xl border border-slate-200 bg-white px-6 font-black shadow-xl disabled:opacity-40">Ver</button><button disabled={!selected} onClick={() => openUnit(true)} className="min-h-14 rounded-2xl bg-slate-950 px-7 font-black text-white shadow-xl disabled:opacity-40">Reservar</button></div>
+    <div className="sticky bottom-4 z-20 flex justify-end gap-2"><button disabled={!selected} onClick={() => openUnit(false)} className="min-h-14 rounded-2xl border border-slate-200 bg-white px-6 font-black shadow-xl disabled:opacity-40">Ver unidad y contrato</button><button disabled={!selected} onClick={() => openUnit(true)} className="min-h-14 rounded-2xl bg-slate-950 px-7 font-black text-white shadow-xl disabled:opacity-40">Reservar</button></div>
   </main>;
 }

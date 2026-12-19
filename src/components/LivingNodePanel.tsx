@@ -1,3 +1,4 @@
+import LoadingState from './LoadingState';
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import styled from "styled-components";
 import { BriefcaseBusiness, ChevronLeft, MessageCircle, Sparkles, X } from "lucide-react";
@@ -131,8 +132,8 @@ export default function LivingNodePanel({ open, allLive, activeActor, initialSec
     const routes: Record<string, string> = { orders: "pedidos", sales: "pedidos", work: "trabajos", inventory: "publicar", publications: "publicar", cash: "caja", delivery: "pedidos" };
     if (key === "conversations") return goToOperation("/market?conversaciones=1");
     if (routes[key]) return goToOperation(`/market?tab=producir&section=${routes[key]}`);
-    if (["properties", "units", "contracts", "renewals", "availability"].includes(key)) return goToOperation("/falcon/skylines");
-    if (["capital", "commitments", "finance", "results"].includes(key)) return goToOperation("/falcon/capital");
+    if (["properties", "units", "contracts", "renewals", "availability"].includes(key)) return goToOperation("/skylines/administrar");
+    if (["capital", "commitments", "finance", "results"].includes(key)) return goToOperation("/skylines/capital");
     goToOperation("/market?tab=producir&section=trabajos");
   };
   const nodeEntitlements = entitlements.filter((dv) => !value(dv?.attrs?.nodeId || dv?.attrs?.targetNodeId || dv?.attrs?.subjectNodeId) || belongsToNode(dv, value(node?.nodeId)));
@@ -210,7 +211,7 @@ export default function LivingNodePanel({ open, allLive, activeActor, initialSec
       <Header><button type="button" onClick={onClose} aria-label="Volver"><ChevronLeft /></button><div><small>Mi Identidad Viva</small><h2>Panel Vivo</h2></div><button type="button" onClick={onClose} aria-label="Cerrar"><X /></button></Header>
       <section className="m-4 min-w-0 rounded-3xl border border-slate-100 bg-white p-4">
         <h3 className="text-xl font-black">Mi espacio personal</h3><p className="mt-1 text-sm text-slate-500">Tu recorrido y tus capacidades. No necesitás un comercio ni un Pass.</p>
-        <details className="mt-3"><summary className="cursor-pointer py-3 font-bold">Crear o editar mi currículum</summary><Suspense fallback={<p>Cargando tu currículum…</p>}><LivingResumeEditor allLive={allLive} activeActor={activeActor} /></Suspense></details>
+        <details className="mt-3"><summary className="cursor-pointer py-3 font-bold">Crear o editar mi currículum</summary><Suspense fallback={<LoadingState label="Cargando tu currículum…"/>}><LivingResumeEditor allLive={allLive} activeActor={activeActor} /></Suspense></details>
       </section>
       {nodes.length > 1 ? <NodeRail aria-label="Elegir Nodo">{nodes.map((candidate: any) => <button type="button" key={candidate.nodeId || candidate.id} data-active={(candidate.nodeId || candidate.id) === (node?.nodeId || node?.id)} onClick={() => setSelectedNodeId(candidate.nodeId || candidate.id)}>{candidate.avatarRef ? <img src={candidate.avatarRef} alt="" /> : <span>{value(candidate.name).charAt(0) || "N"}</span>}<b>{candidate.name || "Nodo Vivo"}</b></button>)}</NodeRail> : null}
       {!node ? <Empty><BriefcaseBusiness /><b>Prepará tu espacio de trabajo</b><span>Completá tu Perfil Vivo. Si administrás un comercio o equipo, necesitás vincular su Nodo con una autorización vigente.</span><div className="mt-3 flex flex-wrap justify-center gap-2"><button type="button" className="min-h-11 rounded-full bg-slate-950 px-5 font-bold text-white" onClick={() => goToOperation("/market?tab=circular&view=red&quick=profile")}>Completar Perfil Vivo</button><button type="button" className="min-h-11 rounded-full border bg-white px-5 font-bold" onClick={() => goToOperation("/market?tab=producir&section=publicar")}>Crear una publicación</button></div></Empty> : <>

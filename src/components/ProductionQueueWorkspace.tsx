@@ -1,3 +1,4 @@
+import LoadingState from './LoadingState';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { businessRegistry, isCommercialWorkspaceEntry, businessAccess, verifiedBusinessRecords, validBusinessGrant, type BusinessEntry } from '../utopy/businessWorkspace';
@@ -51,7 +52,7 @@ export default function ProductionQueueWorkspace({allLive,preferredNodeId,legacy
   return <div style={{display:'grid',gap:20,minWidth:0}}>
     <Suspense fallback={null}><AvailabilityControl key={`presence:${context.actorId}:${entry.nodeId}`} entry={entry} allLive={allLive}/></Suspense>
     <div><small className="utopy-muted">Producción de</small><h3 style={{margin:'4px 0'}}>{entry.name}</h3><p className="utopy-muted">La intención y la cola usan el mismo nodo y sus registros verificados.</p></div>
-    <Suspense fallback={<p role="status">Abriendo las herramientas de tu nodo…</p>}><NodeLivingInterface key={`${context.actorId}:${entry.nodeId}`} entry={entry} records={records} actorId={context.actorId} canConfigure={canConfigure}/></Suspense>
+    <Suspense fallback={<LoadingState label="Abriendo las herramientas de tu nodo…"/>}><NodeLivingInterface key={`${context.actorId}:${entry.nodeId}`} entry={entry} records={records} actorId={context.actorId} canConfigure={canConfigure}/></Suspense>
     <section aria-label="Cola de trabajo del nodo"><h3>Cola de trabajo</h3><p className="utopy-muted">Planeados, en curso y terminados. Los estados no cambian por interpretar una frase.</p><ProducerQueuePanel allLive={records} actorId={context.actorId} actorName={context.displayName} nodeId={entry.nodeId} hideOpen readOnly={!controller} onOpenThread={onOpenThread}/></section>
   </div>;
 }

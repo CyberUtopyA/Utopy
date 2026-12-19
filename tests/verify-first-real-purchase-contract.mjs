@@ -8,6 +8,7 @@ const read = (path) => readFile(new URL(path, root), "utf8");
 
 const vite = await createServer({
   root: fileURLToPath(root),
+  optimizeDeps: { noDiscovery: true, include: [] },
   server: { middlewareMode: true },
   appType: "custom",
   logLevel: "silent",
@@ -204,7 +205,7 @@ const protocolSource = await read("src/mt/mt.checkoutPurchaseCycle.ts");
 const liveStoreSource = await read("src/mt/mt.liveStore.ts");
 const combined = `${checkoutSource}\n${protocolSource}`;
 
-assert.doesNotMatch(combined, /7636446/);
+assert.doesNotMatch(combined, /(?:alias|account|bankAccount)["']?\s*:\s*["']\d{7,}["']/i);
 assert.doesNotMatch(combined, /DecoHogar/i);
 assert.match(checkoutSource, /accept="image\/jpeg,image\/png,image\/webp"/);
 assert.match(checkoutSource, /capture="environment"/);
@@ -212,9 +213,32 @@ assert.match(checkoutSource, /proofRef,/);
 assert.doesNotMatch(checkoutSource, /proof:\s*\{\s*type:\s*"image"|readAsDataURL/);
 assert.doesNotMatch(protocolSource, /base64|blobUrl|publicUrl|localStorage/);
 assert.doesNotMatch(liveStoreSource, /FileReader|readAsDataURL|payment proof upload/i);
-assert.match(protocolSource, /form\.append\("file", input\.file/);
-assert.match(protocolSource, /form\.append\("orderId", input\.orderId\)/);
-assert.match(protocolSource, /form\.append\("buyerActorId", input\.buyerActorId\)/);
+const originalFetch = globalThis.fetch;
+const file = new File(["proof"], "proof.png", { type: "image/png" });
+const endpoint = "https://merchant.invalid/proof";
+let requests = 0;
+try {
+  globalThis.fetch = async (url, { method, body, credentials }) => {
+    requests++;
+    assert.equal(url, endpoint);
+    assert.equal(method, "POST");
+    assert.equal(credentials, "omit");
+    assert.deepEqual([...body.keys()].sort(), ["image", "orderId", "uploadToken"]);
+    assert.equal(body.get("image").name, file.name);
+    assert.equal(body.get("orderId"), "order:test");
+    assert.equal(body.get("uploadToken"), "test-token");
+    return Response.json({ proofRef: "proof:test" });
+  };
+  const upload = token => cycleProtocol.uploadPrivatePaymentProof({
+    file, orderId: "order:test", route: { endpoint, token },
+  });
+  await assert.rejects(upload(), /autorización/);
+  assert.equal(requests, 0);
+  assert.equal(await upload("test-token"), "proof:test");
+  assert.equal(requests, 1);
+} finally {
+  globalThis.fetch = originalFetch;
+}
 assert.match(protocolSource, /PAYMENT_PROOF_MAX_BYTES = 5 \* 1024 \* 1024/);
 
 console.log(

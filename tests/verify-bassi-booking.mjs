@@ -15,7 +15,7 @@ const config=preset('node:simulation:bassi');
 assert.equal(config.resources.length,0);assert(config.services.every(s=>s.price===null&&s.durationMinutes===null&&!s.active&&!s.professionalIds.length));
 validateBookingConfig(config);assert.equal(BOOKING_PRESENTATION_TEMPLATES['bassi-editorial-salon'].categories.length,8);
 const template=BOOKING_PRESENTATION_TEMPLATES['bassi-editorial-salon'];
-assert.deepEqual(template.navigation.map(([id])=>id),['home','services','appointments','account']);
+assert.deepEqual(template.navigation.map(([id])=>id),['home','services','inspiration','appointments','account']);
 assert.equal(template.heroTitle,'welcome');assert.equal(template.welcomeTitle,'Bienvenido');assert.equal(template.tokens.background,'#151925');
 assert(config.services.some(s=>s.id==='masaje-capilar'));assert(config.services.some(s=>s.id==='hidratacion-facial'));
 const editorialCss=readFileSync('src/booking/bassiEditorial.css','utf8');assert.match(editorialCss,/max-width:650px/);assert.match(editorialCss,/prefers-reduced-motion/);assert.match(editorialCss,/safe-area-inset-bottom/);assert.match(editorialCss,/data-preset="bassi-editorial-salon"/);

@@ -3,6 +3,7 @@ import { verifyNodeManifestDV } from '../mt/utopy.nodeManifest';
 import { resolveCurrentIdentityContext, type CurrentIdentityContext } from './identityContext';
 import { verifyAuthorizedDV } from './authorizedPublish';
 import {verifyAdminReceipt} from './adminReceipt';
+import {nodePanelPath} from './nodePanelRoute.mjs';
 
 // Configuration only: none of these entries is an identity, installed executor or live business.
 export const BUSINESS_CONFIGURATIONS = {
@@ -15,6 +16,11 @@ export const BUSINESS_CONFIGURATIONS = {
 } as const;
 export type BusinessConfigurationKey = keyof typeof BUSINESS_CONFIGURATIONS;
 export type BusinessEntry = { nodeId: string; slug: string; name: string; manifest: any; configuration: BusinessConfigurationKey | null };
+/** A node keeps its stable ID when its public link changes. Never resolve ambiguity. */
+export function findBusinessEntry(entries:BusinessEntry[],link?:string){
+ const matches=entries.filter(entry=>entry.slug===link||entry.nodeId===link);
+ return matches.length===1?matches[0]:undefined;
+}
 /** Keep historical test records intact, but never present them as commercial nodes. */
 export const isCommercialWorkspaceEntry=(entry:BusinessEntry)=>entry.manifest.attrs?.simulation!==true&&!entry.manifest.attrs?.demonstrationSet;
 /** Search a previously verified registry. Discovery never grants access or installs a capability. */
@@ -34,7 +40,7 @@ export function searchBusinessEcosystem(entries: BusinessEntry[], query: string)
 }
 export const explicitPublic = (dv: any) => Array.isArray(dv?.meta?.scopes) && dv.meta.scopes.includes('public') && !dv.meta.scopes.some((s: string) => ['private','participants','custodians'].includes(s));
 const text = (value: unknown) => String(value ?? '').trim();
-export const businessPath = (entry: BusinessEntry, manage = false) => `/n/${encodeURIComponent(entry.slug)}${manage ? '/gestionar' : ''}`;
+export const businessPath = (entry: BusinessEntry, manage = false) => manage?nodePanelPath(entry.slug):`/n/${encodeURIComponent(entry.slug)}`;
 export function belongsToBusiness(dv: any, nodeId: string) {
   // Authority/origin are canonical ownership; targetNodeId alone is not ownership.
   return [dv?.attrs?.nodeId, dv?.attrs?.sellerNodeId, dv?.meta?.originNode, dv?.meta?.authority].some(value => text(value) === nodeId);
@@ -47,7 +53,8 @@ export async function businessRegistry(allLive: any[], verify = verifyNodeManife
     if (!old || Number(dv.meta?.version || 0) > Number(old.meta?.version || 0)) latest.set(text(dv.id), dv);
   }
   const verified = (await Promise.all([...latest.values()].map(async manifest => {
-    const result = await verify(manifest, allLive);
+    let result;
+    try { result = await verify(manifest, allLive); } catch { return null; }
     if (!result.accepted || result.proof !== 'verified') return null;
     const attrs = manifest.attrs || {}, nodeId = text(attrs.nodeId || attrs.node?.id);
     const expires = manifest.meta?.ttl_ms ? new Date(manifest.meta.updatedAt || manifest.meta.ts).getTime() + Number(manifest.meta.ttl_ms) : Infinity;

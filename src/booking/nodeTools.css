@@ -1,0 +1,7 @@
+/* Shared public toolbar: independent of the lazily loaded management styles. */
+.living-booking .lb-node-tools{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;padding:4px 0;color:var(--lb-ink);}
+.living-booking[data-preset] .lb-node-tools>button[type="button"]{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:5px;flex:none;min-width:44px;min-height:44px;padding:8px;border:0;border-radius:8px;background:transparent;color:inherit;box-shadow:none;font:inherit;font-size:13px;line-height:1.2;white-space:nowrap;cursor:pointer;}
+.living-booking .lb-node-tools>button[aria-label="Volver"]{margin-right:auto;padding-left:2px;}
+.living-booking .lb-node-tools>button svg{flex:none;}
+.living-booking .lb-node-tools>button:focus-visible{outline:2px solid currentColor;outline-offset:2px;}
+@media(hover:hover){.living-booking[data-preset] .lb-node-tools>button[type="button"]:hover{background:color-mix(in srgb,currentColor 7%,transparent);}}

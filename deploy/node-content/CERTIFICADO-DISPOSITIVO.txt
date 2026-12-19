@@ -1,0 +1,22 @@
+CORRECCION DE runtime-device-certificate POR DESFASE DE RELOJ
+
+Extraer este parche en /home/utopvrge/utopy-node, NO en public_html.
+Reemplazar solamente los archivos incluidos. Conservar .private, claves,
+cuentas, bases y configuracion. Reiniciar la misma aplicacion Node en cPanel.
+No requiere reinstalar dependencias ni actualizar la web.
+
+Despues: en el dispositivo propietario, volver a Crear invitacion privada.
+La persona invitada abre el enlace desde su propia identidad y acepta.
+
+El verificador original rechaza signedAt posterior a la hora del servidor,
+incluso por uno o dos segundos. La correccion verifica las firmas primero,
+espera como maximo unos cinco segundos y vuelve a verificar con la hora real.
+No acepta certificados futuros antes de tiempo ni omite firmas o revocaciones.
+Si el desfase supera cinco segundos devuelve DEVICE_CLOCK_AHEAD: sincronizar
+la fecha y hora del dispositivo antes de reintentar.
+
+Pruebas: reproduccion del error con firma valida adelantada 1,5 segundos,
+certificado de un dispositivo recuperado y dos claves maestras, firmas y
+certificados alterados, revocacion, HTTP de invitaciones y recuperacion real
+de identidad con autorizacion firmada. La instalacion publica debe comprobarse
+despues del reinicio; las pruebas locales no conceden permisos a usuarios reales.

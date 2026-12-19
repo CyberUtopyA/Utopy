@@ -539,6 +539,14 @@ export async function createEncryptedRecovery(passphrase: string, dvs: any[] = [
   return new Blob([JSON.stringify(envelope, null, 2)], { type: "application/vnd.utopy.wallet+json" });
 }
 
+export async function changeRecoveryPassphrase(current: string, next: string): Promise<void> {
+  const identity = await getOrCreateOwnerIdentity();
+  if (!identity.encryptedRecovery) throw new Error('Primero ingresá con tu identidad.');
+  const clear = await decryptRecovery(identity.encryptedRecovery, current);
+  const encryptedRecovery = await encryptRecovery(clear, next, identity.did);
+  await persist({ ...identity, encryptedRecovery });
+}
+
 export async function restoreEncryptedRecovery(
   envelope: RecoveryEnvelope,
   passphrase: string,

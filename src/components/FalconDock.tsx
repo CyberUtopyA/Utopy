@@ -3,16 +3,16 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { FALCON_SECTIONS, FalconSection } from "../utils/falconsection";
 
 function normalizeFalconPath(path: string) {
-  if (!path) return "/falcon/store";
+  if (!path) return "/market";
   if (path.startsWith("/falcon/")) return path;
   if (path.startsWith("/")) return `/falcon${path}`;
   return `/falcon/${path}`;
 }
 
 function sectionFromPath(pathname: string) {
-  if (pathname.startsWith("/falcon/skylines")) return "skylines";
-  if (pathname.startsWith("/falcon/daily")) return "daily";
-  if (pathname.startsWith("/falcon/capital")) return "capital";
+  if (pathname.startsWith("/skylines")) return "skylines";
+  if (pathname.startsWith("/market")) return "daily";
+  if (pathname.startsWith("/skylines/capital")) return "capital";
   return "store";
 }
 

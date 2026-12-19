@@ -106,6 +106,13 @@ export async function setRentalUnitAvailability(input: {propertyId:string;unitId
   return publishRentalEvent({kind:input.available?"rental.unit.available":"rental.unit.unavailable",id:`rental.availability:${input.unitId}:${crypto.randomUUID()}`,allLive,attrs:{propertyId:input.propertyId,unitId:input.unitId,revision:current.revision+1,expectedRevision:current.revision,occurredAt:new Date().toISOString()}});
 }
 
+/** A public listing or a matching local owner name never grants management. */
+export async function manageableRentalProperties(allLive:any[],activeActor?:any,resolveRole=resolveRentalActorRole,verify=verifyAuthorizedDV){
+ const rows=projectRentalProperties(allLive);
+ const allowed=await Promise.all(rows.map(async property=>{try{const ownerId=text(property.ownerId,property.owner_id,property.owner);if(!ownerId)return null;const access=await resolveRole(allLive,ownerId,activeActor);if(!['landlord','authorized_admin'].includes(access.role))return null;const source=allLive.find(dv=>/^rental\.property$|^mt:property\.rental$/.test(text(dv?.kind))&&text(dv.attrs?.propertyId,dv.id)===property.id);const proof=await verify(source,allLive);return proof.accepted&&proof.proof==='verified'&&proof.actorId===access.landlordActorId?{...property,ownerId}:null;}catch{return null;}}));
+ return allowed.filter((property):property is NonNullable<typeof property>=>!!property);
+}
+
 export async function createPendingIdentityReservation(input: { propertyId: string; unitId: string; allLive?: any[]; activeActor?: any; minutes?: number }) {
   const allLive = input.allLive || mtLiveSnapshot();
   const identity = await resolveCurrentIdentityContext({ allLive, activeActor: input.activeActor });

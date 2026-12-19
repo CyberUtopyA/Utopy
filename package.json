@@ -46,7 +46,7 @@
     "slick-carousel": "^1.8.1",
     "styled-components": "^6.1.13",
     "three": "^0.170.0",
-    "utopy": "file:vendor\\utopy-2.0.0-beta.3-interface-a2e06908.tgz",
+    "utopy": "file:vendor/utopy-2.0.0-beta.3-interface-a2e06908.tgz",
     "uuid": "^11.1.0",
     "viem": "^2.38.6",
     "wagmi": "^2.19.3",

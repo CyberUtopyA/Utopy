@@ -1,3 +1,6 @@
+import OrbitViewport from '../components/OrbitViewport';
+import LoadingState from '../components/LoadingState';
+import MapViewBoundary from '../components/MapViewBoundary';
 import React, { Suspense, lazy, useMemo, useState, useEffect, useRef } from "react";
 import styled from "styled-components";
 import { matchIntentWithCapabilities } from "../utopy/presence/resonance.matcher";
@@ -13,9 +16,10 @@ import { measureDev } from "../utils/devPerformance";
 import { projectLiquidityProximity } from "../liquidity/projectLiquidityProximity";
 import { profileHandleForIdentity } from "../mt/productRoute";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Activity, Search, SlidersHorizontal, Mic } from "lucide-react";
+import { Activity, Search, SlidersHorizontal, Mic, Store } from "lucide-react";
 import { canonicalSpaceRef, useLivingSpaceNavigation, interpretSpaceCommand } from "../utopy/livingSpaceNavigation";
 import { useContextualVoice } from "../utopy/useContextualVoice";
+import { projectExplorationNodes } from "../utopy/livingExploration";
 import { useLivingCapabilities } from "../utopy/useLivingCapabilities";
 import { publicLivingSignals } from "../utopy/livingSpaceRelevance";
 import LivingCapabilityDetails from "../components/LivingCapabilityDetails";
@@ -1263,6 +1267,7 @@ export default function CircularMapPanel({
   networkLive = allLive,
   onOpenThread,
   onOfferMaterial,
+  onOpenNode,
   actorId = "",
   purchaseContext = null,
   onContinuePurchase,
@@ -1273,6 +1278,9 @@ export default function CircularMapPanel({
   hideActivityToggle = false,
   initialProjection,
   onReturnToFeed,
+  embedded = false,
+  mapExpanded = false,
+  discoveryItems = [],
 }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -1284,20 +1292,23 @@ export default function CircularMapPanel({
   const rememberedFeedScroll = useRef(navigation.feedScroll);
   const mode = navigation.mode;
   const setMode = (mode) => updateNavigation({ mode });
-  const projection = navigation.projection;
+  const projection = embedded && navigation.projection === "feed" ? "map" : navigation.projection;
   const setProjection = (projection) => {
     if (projection === "feed" && onReturnToFeed) { onReturnToFeed(); return; }
     updateNavigation({ projection });
   };
   useEffect(() => {
+    if (embedded) return;
     if (projection === "feed" && feedElement.current) feedElement.current.scrollTop = rememberedFeedScroll.current;
     return () => { updateNavigation({ feedScroll: rememberedFeedScroll.current }); };
-  }, [projection, updateNavigation]);
+  }, [projection, updateNavigation, embedded]);
   useEffect(() => {
     const requested = new URLSearchParams(location.search).get("projection");
     if (["feed", "orbit", "map"].includes(requested)) updateNavigation({ projection: requested });
   }, [location.search, updateNavigation]);
   const geographic = projection === "map";
+  const [geographicOpened, setGeographicOpened] = useState(geographic);
+  useEffect(() => { if (geographic) setGeographicOpened(true); }, [geographic]);
   const query = navigation.query;
   const setQuery = (query) => updateNavigation({ query, exploreAll: false });
   const voice = useContextualVoice((text) => {
@@ -1309,6 +1320,7 @@ export default function CircularMapPanel({
   const [deferredQuery, setDeferredQuery] = useState("");
   const [selectedPoint, setSelectedPoint] = useState(null);
   const [pointSheetOpen, setPointSheetOpen] = useState(false);
+  useEffect(()=>{if(navigation.mapPicking)setPointSheetOpen(false);},[navigation.mapPicking]);
   const selectPoint = (point) => { setSelectedPoint(point); updateNavigation({ selectedRef: canonicalSpaceRef(point) }); setPointSheetOpen(true); };
   const [activityOpen, setActivityOpen] = useState(false);
   useEffect(() => { if (activityRequestKey) setActivityOpen(true); }, [activityRequestKey]);
@@ -1318,8 +1330,6 @@ export default function CircularMapPanel({
     if (!overlaySuppressed) return;
     setActivityOpen(false);
     setMoreFiltersOpen(false);
-    setSelectedPoint(null);
-    setPointSheetOpen(false);
   }, [overlaySuppressed]);
 
   useEffect(() => {
@@ -1448,8 +1458,8 @@ export default function CircularMapPanel({
   }, [points, mode, sceneIntent, purchaseContext]);
 
   const feedScene = useMemo(
-    () => projectCircularScene(livingNodes, points, [...areaPublications, ...capabilityPoints], liquidityPoints, mode, sceneIntent, purchaseContext, origin, priorThreads, { full: true, productDVs: visibleNetwork }),
-    [livingNodes, points, areaPublications, capabilityPoints, liquidityPoints, mode, sceneIntent, purchaseContext, origin, priorThreads, visibleNetwork],
+    () => embedded ? projectExplorationNodes(discoveryItems, livingNodes, navigation.selectedRef) : projectCircularScene(livingNodes, points, [...areaPublications, ...capabilityPoints], liquidityPoints, mode, sceneIntent, purchaseContext, origin, priorThreads, { full: true, productDVs: visibleNetwork }),
+    [embedded, discoveryItems, navigation.selectedRef, livingNodes, points, areaPublications, capabilityPoints, liquidityPoints, mode, sceneIntent, purchaseContext, origin, priorThreads, visibleNetwork],
   );
   const circularScene = useMemo(() => {
     const selected = feedScene.find((entry) => canonicalSpaceRef(entry.point) === navigation.selectedRef);
@@ -1458,12 +1468,14 @@ export default function CircularMapPanel({
   }, [feedScene, navigation.selectedRef]);
   const mapPoints = useMemo(() => {
     const located = feedScene.map((entry) => entry.point).filter((point) => Number.isFinite(point.lat) && Number.isFinite(point.lng));
+    if (embedded) return located;
     return selectedPoint && Number.isFinite(selectedPoint.lat) && Number.isFinite(selectedPoint.lng) && !located.some((point) => canonicalSpaceRef(point) === canonicalSpaceRef(selectedPoint)) ? [...located, selectedPoint] : located;
   }, [feedScene, selectedPoint]);
   useEffect(() => {
     if (!navigation.selectedRef || overlaySuppressed) return;
     const match = feedScene.find((entry) => canonicalSpaceRef(entry.point) === navigation.selectedRef)?.point;
     if (match) setSelectedPoint(match);
+    else if (embedded) { setSelectedPoint(null); setPointSheetOpen(false); }
   }, [navigation.selectedRef, feedScene, overlaySuppressed]);
   const sceneRelationships = useMemo(() => circularScene.flatMap((entry, index) => circularScene.slice(index + 1).flatMap((other, offset) => {
     const sharedThread = entry.point.threadId && entry.point.threadId === other.point.threadId;
@@ -1565,6 +1577,24 @@ export default function CircularMapPanel({
     return point.materialName ? `${point.materialName} disponible` : "Señal viva cerca";
   };
 
+  const spatialScene = <CircularScene aria-label="Red circular viva">
+          <SceneRing className="ring-one" /><SceneRing className="ring-two" /><SceneRing className="ring-three" />
+          <SceneLinks viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            {(sceneIntent || purchaseContext) ? circularScene.map((entry, index) => <line key={entry.point.id} x1="50" y1="50" x2={CIRCULAR_SLOTS[index].x} y2={CIRCULAR_SLOTS[index].y} className={/assignment|status/.test(entry.point.kind) ? "active" : /schedule|program/.test(entry.point.kind) ? "scheduled" : "suggested"} />) : null}
+            {sceneRelationships.map((edge) => <line key={edge.key} x1={CIRCULAR_SLOTS[edge.from].x} y1={CIRCULAR_SLOTS[edge.from].y} x2={CIRCULAR_SLOTS[edge.to].x} y2={CIRCULAR_SLOTS[edge.to].y} className="related" />)}
+          </SceneLinks>
+          {embedded ? <SceneCenter>{sceneIntent ? <strong>{sceneIntent}</strong> : <Store size={25} strokeWidth={1}/>}</SceneCenter> : <SceneCenter><span>Tu intención</span><strong>{sceneIntent || (purchaseContext ? "Completar esta compra" : "¿Qué necesitás?")}</strong><small>{sceneIntent ? `${circularScene.length} ${circularScene.length === 1 ? "posibilidad" : "posibilidades"} en tu red` : "La red se organiza alrededor de vos"}</small></SceneCenter>}
+          {circularScene.map((entry, index) => <SceneNode key={entry.point.id} type="button" aria-pressed={selectedPoint?.id === entry.point.id} style={{ "--scene-x": `${CIRCULAR_SLOTS[index].x}%`, "--scene-y": `${CIRCULAR_SLOTS[index].y}%` }} onClick={() => selectPoint(entry.point)}>
+            <span className={`scene-symbol domain-${entry.domain}`}>{entry.point.nodeProjection?.avatarRef ? <img loading="lazy" decoding="async" src={entry.point.nodeProjection.avatarRef} alt="" /> : embedded ? <Store size={22} strokeWidth={1.4}/> : iconTone(entry.point.kind).emoji}</span>
+            <span className="scene-copy"><b>{entry.point.title}</b><small>{publishedEtaMinutes(entry.point) != null ? `Entrega ${publishedEtaMinutes(entry.point)} min` : entry.point.nodeProjection?.availability?.availableNow ? "Disponible ahora" : entry.distanceKm != null ? `Aprox. ${entry.distanceKm.toFixed(1)} km` : entry.point.subtitle || { finance: "Financiación", delivery: "Entrega", production: "Producción", spaces: "Espacios" }[entry.domain] || "Nodo Vivo"}</small></span>
+          </SceneNode>)}
+          {!circularScene.length ? <SceneEmpty>{sceneIntent ? "No encontramos una opción para esa intención todavía." : "Tu red aparecerá acá cuando los nodos publiquen sus capacidades."}</SceneEmpty> : null}
+        </CircularScene>;
+  if (embedded) return <div className="ue-map-embedded">
+    <div className="ue-map-tabs" role="group" aria-label="Modo de Mapa Vivo">{[["map", "Geográfico"], ["orbit", "Órbita"]].map(([key, label]) => <button type="button" key={key} aria-pressed={projection === key} onClick={() => setProjection(key)}>{label}</button>)}</div>
+    <div className="ue-map-scene"><div className="ue-map-layer" hidden={!geographic}>{(geographic || geographicOpened) && <MapViewBoundary onBack={() => setProjection("orbit")}><Suspense fallback={<LoadingState label="Preparando el mapa"/>}><CircularGeographicMap embedded interactive={mapExpanded} savedCenter={navigation.mapCenter} savedZoom={navigation.mapZoom} onCenter={(center,zoom)=>updateNavigation({mapCenter:center,mapZoom:zoom})} origin={navigation.mapOrigin} picking={navigation.mapPicking} routeOrigin={navigation.routeOrigin} routeDestination={navigation.routeDestination} onCancelPick={()=>updateNavigation({mapPicking:''})} onPick={point=>{const field=navigation.mapPicking;if(!field)return;updateNavigation({[field==='origin'?'routeOrigin':'routeDestination']:{...point,label:`Punto en el mapa (${point.lat.toFixed(5)}, ${point.lng.toFixed(5)})`,source:'map'},[field==='origin'?'needOriginRef':'needDestinationRef']:'',mapOrigin:point,mapPicking:''});}} points={mapPoints} selected={selectedPoint} linkedPoints={[]} liveMatches={[]} onSelect={selectPoint} overlaySuppressed={overlaySuppressed||!geographic}/></Suspense></MapViewBoundary>}</div><div className="ue-map-layer" hidden={geographic}><OrbitViewport interactive={mapExpanded}>{spatialScene}</OrbitViewport></div></div>
+    {pointSheetOpen && selectedPoint ? <aside className="ue-map-detail" aria-label={`Nodo ${selectedPoint.title}`}><button type="button" onClick={() => setPointSheetOpen(false)} aria-label="Cerrar detalle">×</button>{(selectedPoint.nodeProjection?.avatarRef || selectedPoint.image) ? <img className="ue-node-logo" src={selectedPoint.nodeProjection?.avatarRef || selectedPoint.image} alt="" loading="lazy" decoding="async"/> : null}<b>{selectedPoint.title}</b><p>{selectedPoint.nodeProjection?.bio || selectedPoint.subtitle}</p><button className="ue-map-action" type="button" onClick={() => onOpenNode?.(selectedPoint)}>{selectedPoint.kind === "property" ? "Ver propiedad" : "Ver nodo"}</button>{selectedPoint.catalogRows?.some(row=>row.viewKind==='mobility')?<button className="ue-map-action" type="button" onClick={()=>{const row=selectedPoint.catalogRows.find(row=>row.viewKind==='mobility');onOfferMaterial?.({...selectedPoint,selectionRef:row.id});}}>Solicitar traslado</button>:selectedPoint.kind!=="property"&&selectedPoint.nodeProjection?<button className="ue-map-action" type="button" onClick={()=>{onOfferMaterial?.({...selectedPoint,request:true});setPointSheetOpen(false);}}>Solicitar</button>:null}</aside> : null}
+  </div>;
   return (
     <Wrap>
       <Shell>
@@ -1611,21 +1641,9 @@ export default function CircularMapPanel({
           <div className="feed-heading"><div><h2>{sceneIntent ? "Para lo que buscás" : "Descubrí tu red"}</h2><p>{deferredQuery ? "Según lo que escribiste" : activeIntent && !navigation.exploreAll ? "Según tu necesidad publicada" : "Exploración libre · personas, lugares y capacidades"}</p>{voice.notice ? <p role="status">{voice.notice}</p> : null}</div><button type="button" className="feed-count" onClick={() => updateNavigation({ query: "", mode: "all", exploreAll: true })}>Explorar todo</button></div>
           {feedScene.length ? <div className="feed-grid" data-sparse={feedScene.length === 1}>{feedScene.map((entry) => {
             const image = entry.point.product ? resolveLiveImage(entry.point.raw, visibleNetwork) || entry.point.product.image : entry.point.nodeProjection?.avatarRef || resolveLiveImage(entry.point.raw, visibleNetwork);
-            return <button key={entry.point.id} type="button" aria-pressed={selectedPoint?.id === entry.point.id} onClick={() => selectPoint(entry.point)}><span className="feed-avatar">{image ? <img loading="lazy" decoding="async" src={image} alt="" /> : iconTone(entry.point.kind).emoji}</span><span className="feed-copy"><b>{entry.point.title}</b><small>{entry.point.subtitle || "Nodo Vivo"}</small><em>{entry.distanceKm != null ? `Aprox. ${entry.distanceKm.toFixed(1)} km · ` : ""}{entry.point.product?.finalPrice ? new Intl.NumberFormat("es-PY", { style: "currency", currency: entry.point.product.currency || "PYG", maximumFractionDigits: 0 }).format(entry.point.product.finalPrice) : entry.point.product ? "Ver producto" : "Conocer más"} →</em></span></button>;
+            return <button key={entry.point.id} type="button" aria-pressed={selectedPoint?.id === entry.point.id} onClick={() => selectPoint(entry.point)}><span className="feed-avatar">{image ? <img loading="lazy" decoding="async" src={image} alt="" /> : embedded ? <Store size={22} strokeWidth={1.4}/> : iconTone(entry.point.kind).emoji}</span><span className="feed-copy"><b>{entry.point.title}</b><small>{entry.point.subtitle || "Nodo Vivo"}</small><em>{entry.distanceKm != null ? `Aprox. ${entry.distanceKm.toFixed(1)} km · ` : ""}{entry.point.product?.finalPrice ? new Intl.NumberFormat("es-PY", { style: "currency", currency: entry.point.product.currency || "PYG", maximumFractionDigits: 0 }).format(entry.point.product.finalPrice) : entry.point.product ? "Ver producto" : "Conocer más"} →</em></span></button>;
           })}</div> : <p>No hay opciones para este contexto todavía.</p>}
-        </FeedScene> : <CircularScene aria-label="Red circular viva">
-          <SceneRing className="ring-one" /><SceneRing className="ring-two" /><SceneRing className="ring-three" />
-          <SceneLinks viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            {(sceneIntent || purchaseContext) ? circularScene.map((entry, index) => <line key={entry.point.id} x1="50" y1="50" x2={CIRCULAR_SLOTS[index].x} y2={CIRCULAR_SLOTS[index].y} className={/assignment|status/.test(entry.point.kind) ? "active" : /schedule|program/.test(entry.point.kind) ? "scheduled" : "suggested"} />) : null}
-            {sceneRelationships.map((edge) => <line key={edge.key} x1={CIRCULAR_SLOTS[edge.from].x} y1={CIRCULAR_SLOTS[edge.from].y} x2={CIRCULAR_SLOTS[edge.to].x} y2={CIRCULAR_SLOTS[edge.to].y} className="related" />)}
-          </SceneLinks>
-          <SceneCenter><span>Tu intención</span><strong>{sceneIntent || (purchaseContext ? "Completar esta compra" : "¿Qué necesitás?")}</strong><small>{sceneIntent ? `${circularScene.length} ${circularScene.length === 1 ? "posibilidad" : "posibilidades"} en tu red` : "La red se organiza alrededor de vos"}</small></SceneCenter>
-          {circularScene.map((entry, index) => <SceneNode key={entry.point.id} type="button" aria-pressed={selectedPoint?.id === entry.point.id} style={{ "--scene-x": `${CIRCULAR_SLOTS[index].x}%`, "--scene-y": `${CIRCULAR_SLOTS[index].y}%` }} onClick={() => selectPoint(entry.point)}>
-            <span className={`scene-symbol domain-${entry.domain}`}>{entry.point.nodeProjection?.avatarRef ? <img loading="lazy" decoding="async" src={entry.point.nodeProjection.avatarRef} alt="" /> : iconTone(entry.point.kind).emoji}</span>
-            <span className="scene-copy"><b>{entry.point.title}</b><small>{publishedEtaMinutes(entry.point) != null ? `Entrega ${publishedEtaMinutes(entry.point)} min` : entry.point.nodeProjection?.availability?.availableNow ? "Disponible ahora" : entry.distanceKm != null ? `Aprox. ${entry.distanceKm.toFixed(1)} km` : entry.point.subtitle || { finance: "Financiación", delivery: "Entrega", production: "Producción", spaces: "Espacios" }[entry.domain] || "Nodo Vivo"}</small></span>
-          </SceneNode>)}
-          {!circularScene.length ? <SceneEmpty>{sceneIntent ? "No encontramos una opción para esa intención todavía." : "Tu red aparecerá acá cuando los nodos publiquen sus capacidades."}</SceneEmpty> : null}
-        </CircularScene>}
+        </FeedScene> : spatialScene}
 
         <Vignette />
 
@@ -1682,7 +1700,7 @@ export default function CircularMapPanel({
 
         <ControlDock>
           <ProjectionTabs aria-label="Vista de la red">
-            {[["feed", "Feed"], ["orbit", "Órbita"], ["map", "Mapa"]].map(([key, label]) => <button type="button" key={key} aria-pressed={projection === key} onClick={() => { if (key === "feed" && onReturnToFeed) onReturnToFeed(); else setProjection(key); }}>{label}</button>)}
+            {[["map", "Geográfico"], ["orbit", "Órbita"], ["feed", "Feed"]].map(([key, label]) => <button type="button" key={key} aria-pressed={projection === key} onClick={() => { if (key === "feed" && onReturnToFeed) onReturnToFeed(); else setProjection(key); }}>{label}</button>)}
           </ProjectionTabs>
           <FilterPanel>
             {CIRCULAR_MODES.map(([key, label]) => <FilterBtn key={key} type="button" $active={mode === key} onClick={() => setMode(key)}>{label}</FilterBtn>)}

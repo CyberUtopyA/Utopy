@@ -1137,7 +1137,7 @@ export default function PropertyNodes() {
   };
   const volver = useNavigate();
   const goBack = () => { 
-    volver("/falcon/skylines");
+    volver("/skylines");
 
   }
 

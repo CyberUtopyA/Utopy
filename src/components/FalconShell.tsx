@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Activity, Compass, Home, MapPinned, Plus, Search, ShoppingBag, UserRound } from "lucide-react";
-import FalconDock from "./FalconDock";
+import { MapPinned, Search, ShoppingBag, UserRound } from "lucide-react";
 import LiveSearchOverlay from "./LiveSearchOverlay";
 import LivingProfileQuickView from "./LivingProfileQuickView";
 import LivingNodePanel from "./LivingNodePanel";
@@ -69,25 +68,12 @@ export default function FalconShell() {
   const goHome = () => {
     navigate("/market?tab=mercado", { state: { restoreScrollY: 0 } });
   };
-  const activeSection = section.key;
-  const contextLinks = [
-    { key: "store", label: "Store", to: "/falcon/store" },
-    { key: "daily", label: "Daily", to: "/falcon/daily" },
-    { key: "skylines", label: "Skylines", to: "/falcon/skylines" },
-    { key: "capital", label: "Capital", to: "/falcon/capital" },
-  ];
 
   return (
     <div className="fum-shell">
       <header className="fum-header">
         <div className="fum-header-inner">
           <button type="button" className="fum-brand" onClick={goHome} aria-label="Volver al inicio de MS Market"><span className="fum-orbit" aria-hidden="true"/><span><b>MS MARKET</b><small>UTOPÝ</small></span></button>
-          <nav className="fum-desktop-nav" aria-label="Navegación principal">
-            <button type="button" onClick={goHome}>Inicio</button>
-            <button type="button" onClick={() => navigate("/market?tab=categorias")}>Explorar</button>
-            <button type="button" onClick={() => navigate("/market/mapa?view=publicar")}>Crear</button>
-            <button type="button" onClick={() => navigate("/market?tab=mis_pedidos")}>Actividad</button>
-          </nav>
           <button type="button" className="fum-search-pill" onClick={openSearch}><Search size={17}/><span>Buscar productos, tiendas o servicios</span></button>
           <div className="fum-header-actions">
             <button type="button" onClick={() => navigate("/market/mapa")} aria-label="Mapa vivo"><MapPinned /></button>
@@ -95,21 +81,13 @@ export default function FalconShell() {
             <button type="button" onClick={openLivingProfile} aria-label="Perfil Vivo">{profileAvatar ? <img src={profileAvatar} alt=""/> : <UserRound />}</button>
           </div>
         </div>
-        <div className="fum-context-row"><span>Explorando</span>{contextLinks.map((context) => <button key={context.key} type="button" className={activeSection === context.key ? "is-active" : ""} onClick={() => navigate(context.to)}>{context.label}</button>)}</div>
       </header>
 
       <main className="fum-main"><Outlet /></main>
-      <nav className="fum-bottom-nav" aria-label="Navegación principal">
-        <button type="button" onClick={goHome}><Home/><span>Inicio</span></button>
-        <button type="button" onClick={() => navigate("/market?tab=categorias")}><Compass/><span>Explorar</span></button>
-        <button type="button" className="fum-create" onClick={() => navigate("/market/mapa?view=publicar")}><Plus/><span>Crear</span></button>
-        <button type="button" onClick={() => navigate("/market?tab=mis_pedidos")}><Activity/><span>Actividad</span></button>
-        <button type="button" onClick={openLivingProfile}><UserRound/><span>Perfil</span></button>
-      </nav>
-      <div className="hidden" aria-hidden="true"><FalconDock /></div>
 
       <LivingProfileQuickView
         open={profileQuickOpen}
+        initialSpace="workspace"
         allLive={liveDVs}
         activeActor={profileIdentity}
         target={profileIdentity}
@@ -137,8 +115,8 @@ export default function FalconShell() {
             const propertyId = String(dv?.attrs?.propertyId || dv?.id || "");
             const properties = projectRentalProperties(searchDVs);
             const property = properties.find((item) => String(item.id) === propertyId || item.rooms?.some?.((room: any) => String(room.id) === String(dv?.attrs?.unitId || dv?.id)));
-            if (property) navigate(`/falcon/skylines/propiedad/${encodeURIComponent(property.id)}`);
-            else navigate(`/falcon/skylines?property=${encodeURIComponent(propertyId)}`);
+            if (property) navigate(`/skylines/propiedad/${encodeURIComponent(property.id)}`);
+            else navigate(`/skylines?property=${encodeURIComponent(propertyId)}`);
           }
           else navigate(`/market?tab=circular&view=mapa&focus=${id}&returnTo=${encodeURIComponent(location.pathname + location.search)}`);
         }}

@@ -52,7 +52,7 @@ export default function NodeOwnerOnboarding(){
       <label className="utopy-field">Identificador del remitente, confirmado por otro canal<input className="utopy-input" maxLength={100} value={sender} onChange={event=>{setAcceptConsent(false);setSender(event.target.value);}}/></label>
       <label><input type="checkbox" checked={acceptConsent} onChange={event=>setAcceptConsent(event.target.checked)}/> Reconozco al remitente, soy responsable de este negocio y autorizo crear mi nodo con esta presentación pública. No estoy reclamando ni transfiriendo un nodo existente.</label>
       <button className="utopy-button" data-primary disabled={busy||!acceptConsent||!sender.trim()} onClick={()=>void run(async()=>{const dv=await acceptNodeSetupInvitation(invitation,sender,acceptConsent);setCreated(dv);setAcceptConsent(false);setNotice('Tu nodo está firmado por tu identidad y guardado localmente. No está desplegado ni habilitado para operaciones reales.');})}>Crear mi nodo con mi identidad</button></>}
-      {created&&<Link className="utopy-button" to={`/n/${encodeURIComponent(created.attrs.slug)}/gestionar`}>Abrir mi nodo →</Link>}
+      {created&&<Link className="utopy-button" to={`/n/${encodeURIComponent(created.attrs.slug)}/panel`}>Abrir mi nodo →</Link>}
     </div></details>
     <p className="utopy-muted">Este alta es local y dirigida a una identidad. No es una invitación remota de uso único ni un vínculo con cuentas de un servidor existente: esos procesos requieren la verificación y sincronización del nodo real.</p>
   </section>;

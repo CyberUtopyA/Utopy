@@ -31,7 +31,7 @@ function PreviewWorkspace({brand}:{brand:string}){
   {tab==='agenda'?<><BookingCalendar value={date} min={today()} onChange={setDate}/><h2>Ejemplo de disponibilidad</h2><p>Calculada con los horarios de esta prueba, no con citas reales.</p><div className="lb-slots">{slots.map((slot:any)=><span className="booking-preview-slot" key={slot.start}>{slot.label}</span>)}</div>{!slots.length?<p>No hay horarios en este ejemplo para la fecha elegida.</p>:null}</>:null}
   <div className="lb-actions booking-preview-actions"><button className="lb-primary" type="button" onClick={()=>{try{validateBookingConfig(draft);setNotice('Cambios válidos en esta prueba. No se guardó nada en producción.');}catch{setNotice('Revisá horarios, servicios y asignaciones antes de continuar.');}}}><Check size={18}/>Probar cambios</button><button type="button" onClick={()=>{setDraft(bookingPreviewConfig(brand));setNotice('Vista restablecida con datos de ejemplo.');}}><RotateCcw size={18}/>Restablecer</button></div>
   {notice?<p role="status" className="lb-notice">{notice}</p>:null}
-  <footer><Link to={brand==='bassi'?'/bassi/gestionar':'/lua/gestionar'}>Salir y abrir gestión real · requiere acceso</Link></footer>
+  <footer><Link to={brand==='bassi'?'/bassi/panel':'/lua/panel'}>Salir y abrir gestión real · requiere acceso</Link></footer>
  </section>;
 }
 export default function BookingPreviewPage(){

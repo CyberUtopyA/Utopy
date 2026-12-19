@@ -97,7 +97,7 @@ export default function BotonIntruction() {
     try { window.localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch {}
   };
 
-  if (isInstalled || /^\/(?:lua|bassi|prueba)(?:\/|$)/i.test(pathname)) return null;
+  if (isInstalled || /^\/(?:lua|bassi|prueba|n\/(?:asteccell|devora-gauto))(?:\/|$)/i.test(pathname)) return null;
 
   return (
     <>

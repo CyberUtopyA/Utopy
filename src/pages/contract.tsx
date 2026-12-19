@@ -4,6 +4,7 @@ import Sidebar from "../components/sidebar";
 import { mtLiveSnapshot } from "../mt/mt.liveStore";
 import { requireVerifiedAdult } from "../mt/rental.domain";
 import { createPrivateContract } from "../mt/contract.private";
+import {buildContractText} from '../utils/contrato';
 import ContractCanvas from '../components/ContractCanvas';
 
 /**
@@ -326,6 +327,23 @@ function ContratoPreview({ data }: { data: Draft }) {
   );
 }
 
+function SigningSheet({data,close}:{data:Draft;close:()=>void}){
+ const [signed,setSigned]=useState([false,false]);
+ const drawing=React.useRef<HTMLCanvasElement|null>(null);
+ const mark=(index:number,value:boolean)=>setSigned(old=>old.map((x,i)=>i===index?value:x));
+ return <dialog ref={el=>{if(el&&!el.open)el.showModal()}} onCancel={close} className="rental-signing">
+ <style>{`.rental-signing{margin:auto;width:min(94vw,820px);max-height:92dvh;overflow:auto;border-radius:20px;background:white;color:#182332;padding:24px}.rental-signing::backdrop{background:#08172dbb}.rental-signing button{background:#142638;color:white;border-radius:16px;padding:10px 16px;margin:6px}.rental-signing button:disabled{opacity:.45}.rental-signing canvas{touch-action:none;width:100%;background:white;border:1px dashed #728293}.rental-signing section{break-inside:avoid;margin-top:20px}.rental-signing article{white-space:pre-wrap;font:16px/1.6 Georgia;overflow-wrap:anywhere}@media print{body:has(.rental-signing) *{visibility:hidden!important}.rental-signing,.rental-signing *{visibility:visible!important}.rental-signing{position:absolute;inset:0 auto auto 0;max-height:none;overflow:visible;width:100%;padding:0}.rental-signing button,.rental-signing aside,.rental-signing::backdrop{display:none!important}}`}</style>
+ <aside><button onClick={close}>Volver sin guardar</button><p>Revisen el documento y firmen en persona. Las firmas solo se conservan en la copia que impriman o guarden como PDF. No se activa el alquiler automáticamente.</p></aside>
+ <article>{buildContractText(data as any)}</article>
+ {['Locador','Inquilino'].map((role,i)=><section key={role}><b>{role} · {(i?data.arrendatario:data.arrendador).nombreCompleto}</b>
+ <canvas width={1000} height={210} aria-label={'Firma del '+role}
+ onPointerDown={e=>{const c=e.currentTarget,b=c.getBoundingClientRect(),ctx=c.getContext('2d')!;drawing.current=c;c.setPointerCapture(e.pointerId);ctx.beginPath();ctx.moveTo((e.clientX-b.left)*c.width/b.width,(e.clientY-b.top)*c.height/b.height)}}
+ onPointerMove={e=>{const c=e.currentTarget;if(drawing.current!==c||!c.hasPointerCapture(e.pointerId))return;const b=c.getBoundingClientRect(),ctx=c.getContext('2d')!;ctx.lineWidth=3;ctx.lineCap='round';ctx.lineTo((e.clientX-b.left)*c.width/b.width,(e.clientY-b.top)*c.height/b.height);ctx.stroke();if(!signed[i])mark(i,true)}}
+ onLostPointerCapture={()=>drawing.current=null}/>
+ <button onClick={e=>{const c=e.currentTarget.previousElementSibling as HTMLCanvasElement;c.getContext('2d')!.clearRect(0,0,c.width,c.height);mark(i,false)}}>Borrar firma</button></section>)}
+ <button disabled={!signed.every(Boolean)} onClick={()=>window.print()}>Imprimir / Guardar copia firmada</button></dialog>;
+}
+
 // ===== Formulario =====
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -339,6 +357,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 export default function Contrato() {
   const [data, setData] = useState<Draft>(baseDraft);
   const [showPreview, setShowPreview] = useState(false);
+  const [signing,setSigning]=useState(false);
   const [canvasMode,setCanvasMode]=useState(true);
   const [shareLink, setShareLink] = useState<string>("");
   const [identityNotice, setIdentityNotice] = useState("");
@@ -399,6 +418,12 @@ export default function Contrato() {
         <Card>
           <Title>Contrato de alquiler</Title>
           <Button type="button" variant="ghost" onClick={()=>setCanvasMode(!canvasMode)}>{canvasMode?'Formulario avanzado':'Volver al documento'}</Button>
+          {data.rental?.unitId&&<><Button onClick={async()=>{try{
+            if(![data.arrendador.nombreCompleto,data.arrendador.documento,data.arrendatario.nombreCompleto,data.arrendatario.documento,data.inmueble.direccion,data.contrato.inicio,data.contrato.plazoMeses,data.contrato.canon].every(v=>String(v??'').trim()))throw Error('Completá las partes, dirección, fecha de inicio, plazo y canon antes de firmar.');
+            await requireVerifiedAdult(mtLiveSnapshot());setIdentityNotice('');setSigning(true);
+          }catch(e:any){setIdentityNotice(e.message)}}}>Revisar y firmar en persona</Button>
+          {identityNotice&&canvasMode&&<Help>{identityNotice}</Help>}
+          {signing&&<SigningSheet data={data} close={()=>setSigning(false)}/>}</>}
           {canvasMode?<ContractCanvas data={data} onChange={setData}/>:null}
           <div hidden={canvasMode}>
           {data.arrendador.nombreCompleto&&data.parteActual==='arrendatario'?<Help>Locador y condiciones preparados. Completá los datos del inquilino y revisá unidad, fechas e importe antes de firmar. Esto no concede permisos de administración ni sustituye la verificación de identidad.</Help>:null}

@@ -932,28 +932,8 @@ export default function BuyerOrdersPanel({ onOpenThread }: Props) {
 
   return (
     <>
-      <Box>
-        <Header>
-          <HeaderGlow />
-          <HeaderInner>
-            <Eyebrow>
-              <Dot />
-              Tu espacio de compras
-            </Eyebrow>
-
-            <Title>Mis pedidos</Title>
-
-            <HeaderText>
-              Seguí tus compras, hablá con quien te vende y confirmá la entrega desde acá.
-            </HeaderText>
-
-            <div className="mt-4 flex flex-wrap items-center gap-3 text-slate-700">
-              {identity.avatar ? <img src={identity.avatar} alt="" className="h-10 w-10 rounded-full object-cover"/> : <span className="grid h-10 w-10 place-items-center rounded-full bg-slate-100" aria-hidden="true">◈</span>}
-              <span className="min-w-0 flex-1 text-sm font-bold">{identity.name || "Mi Perfil Vivo"}</span>
-              <button type="button" className="min-h-11 rounded-full border border-slate-200 bg-white px-4 text-sm font-bold" onClick={() => navigate("/market?tab=circular&view=red")}>Mi perfil</button>
-            </div>
-          </HeaderInner>
-        </Header>
+      <Box className="utopy-orders-panel">
+        <header className="utopy-orders-heading"><h2>Mis pedidos</h2></header>
 
         <nav aria-label="Mis pedidos" className="mb-4 flex flex-wrap gap-2">
           <button type="button" aria-pressed={view === "orders"} onClick={() => setView("orders")} className={`min-h-11 rounded-full border px-5 font-bold ${view === "orders" ? "bg-slate-950 text-white" : "bg-white text-slate-700"}`}>Pedidos · {myOrders.length}</button>

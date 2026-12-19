@@ -6,6 +6,29 @@ function words(value: unknown) { return new Set(text(value).normalize("NFD").rep
 function overlap(left: Set<string>, right: Set<string>) { let score = 0; left.forEach((word) => { if (right.has(word)) score += 1; }); return score; }
 
 const HUMAN_VERBS: Record<string, string> = { fabricate: "Fabrica", fabrication: "Fabrica", create: "Crea", design: "Diseña", repair: "Repara", restore: "Restaura", deliver: "Puede entregarte", delivery: "Puede entregarte", transport: "Transporta", install: "Instala", assemble: "Arma", finance: "Ofrece financiación", sell: "Ofrece", teach: "Enseña", share: "Comparte" };
+/** Display text must describe the offer, never stringify contracts or expose identifiers. */
+export function readableCapabilityText(value: unknown): string {
+  if(typeof value!=='string')return '';
+  const label=value.trim();
+  if(!label||/(?:actor:|did:|urn:|node:|utopy[.:/]|sourceRef|threadId|\[object Object\])/i.test(label))return '';
+  if(/^[a-z0-9]+(?:[._:/-][a-z0-9]+)+$/i.test(label)||/^(?:capacidad(?:es)?(?: publicada(?:s)?)?|capability|service|offer|other|resultado vivo|puede colaborar)$/i.test(label))return '';
+  return label.slice(0,180);
+}
+export function humanCapabilityRecord(dv: any): string {
+  const a=dv?.attrs||{};
+  for(const value of [a.title,a.label,a.name,a.summary,a.text,a.description,a.service?.title,a.service?.name,a.offer?.title,a.intent?.text,a.intent?.summary,a.expression?.text,a.capability]){
+    const label=readableCapabilityText(value);if(label)return label;
+  }
+  const candidates=[...(Array.isArray(a.capabilities)?a.capabilities:[]),a.capability,a];
+  for(const cap of candidates){
+    if(!cap||typeof cap!=='object')continue;
+    for(const value of [cap.title,cap.label,cap.name,cap.summary,cap.description]){const label=readableCapabilityText(value);if(label)return label;}
+    const resources=(Array.isArray(cap.resources)?cap.resources:[]).map(readableCapabilityText).filter(Boolean);
+    const verbs=(Array.isArray(cap.verbs)?cap.verbs:[]).filter((value:unknown)=>typeof value==='string');
+    if(resources.length&&verbs.length){const label=humanCapability({id:'',label:'',verbs,resources,source:dv});if(label&&label!==resources[0])return label;}
+  }
+  return '';
+}
 export function humanCapability(capability: LivingCapability) {
   const explicit = text(capability.label);
   if (/(actor:|did:|utopy[.:]|urn:|node:|sourceRef|threadId)/i.test(explicit)) return "";

@@ -1,3 +1,4 @@
+import LoadingState from '../components/LoadingState';
 import React, { lazy, Suspense, useMemo, useState } from "react";
 const LivingEconomyPanel=lazy(()=>import('../economy/LivingEconomyPanel'));
 import styled from "styled-components";
@@ -193,7 +194,7 @@ export default function BovedaVivaPanel({ allLive, actor }: Props) {
       </ValueNav>
 
       {notice ? <Notice>{notice}</Notice> : null}
-      {space==='economy'?<Suspense fallback={<p role="status">Abriendo tu economía…</p>}><LivingEconomyPanel key={actor.id} allLive={allLive} actorId={actor.id} onMethods={()=>setSpace('rights')}/></Suspense>:null}
+      {space==='economy'?<Suspense fallback={<LoadingState label="Abriendo tu economía…"/>}><LivingEconomyPanel key={actor.id} allLive={allLive} actorId={actor.id} onMethods={()=>setSpace('rights')}/></Suspense>:null}
 
       {space === "rights" ? <CardGrid>
         {loyalty.cards.map(({ source, memberId, passport, loading, error }) => {

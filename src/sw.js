@@ -1,5 +1,5 @@
 import { clientsClaim } from "workbox-core";
-import { cleanupOutdatedCaches, precacheAndRoute } from "workbox-precaching";
+import { cleanupOutdatedCaches, precacheAndRoute, matchPrecache } from "workbox-precaching";
 import { selectShellAssets } from "./utils/publicAssetPolicy";
 
 self.skipWaiting();
@@ -9,6 +9,25 @@ cleanupOutdatedCaches();
 // usuario todavía no abrió (mapa, Falcon, AR, checkout, documentos) no se
 // descargan durante la instalación inicial del worker.
 const OPTIONAL_CHUNK = /(?:model-viewer|leaflet|circularcenter|circularGeographicMap|falcon|checkoutmodal|html2canvas|exito-|renta-|totem-|login-)/i;
+// Management navigations prefer the current deployed HTML, with an offline fallback.
+self.addEventListener("fetch", event => {
+  const url = new URL(event.request.url);
+  if (event.request.mode !== "navigate" || url.origin !== self.location.origin) return;
+  event.stopImmediatePropagation();
+  event.respondWith((async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    try {
+      const response = await fetch(event.request, { cache: "no-cache", signal: controller.signal });
+      if (response.ok) return response;
+      return (await matchPrecache("/index.html")) || response;
+    } catch (error) {
+      const fallback = await matchPrecache("/index.html");
+      if (fallback) return fallback;
+      throw error;
+    } finally { clearTimeout(timer); }
+  })());
+});
 precacheAndRoute(selectShellAssets(self.__WB_MANIFEST, OPTIONAL_CHUNK));
 
 function safeWakePayload(event) {

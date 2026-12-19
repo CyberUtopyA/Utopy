@@ -1,3 +1,4 @@
+import LoadingState from '../components/LoadingState';
 import "@google/model-viewer";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import styled from "styled-components";
@@ -118,7 +119,7 @@ const uniquePhotos = (...items) => {
   return {
     room: {
       ...room,
-      photos: uniquePhotos(room?.photos || [], property?.photos || [], property?.image || ""),
+      photos: room?.photos?.length ? room.photos : uniquePhotos(property?.photos || [], property?.image || ""),
     },
     name: property?.name || property?.title || "Propiedad",
     price: room?.price ?? property?.price,
@@ -138,7 +139,7 @@ function RoomDetailPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const params = useParams();
-  const insideFalcon = location.pathname.startsWith("/falcon/");
+  const insideFalcon = location.pathname.startsWith("/skylines/");
 
   const urlPropertyId = params.propertyId;
   const urlRoomNumber = params.roomNumber || params.roomId || params.pieza;
@@ -276,14 +277,18 @@ function RoomDetailPage() {
     return room?.currency || room?.moneda || currency || "PYG";
   }, [room, currency]);
 
+  const [monthly,setMonthly]=useState(false);
+  const roomFour=propertyId==='renta-001'&&String(room?.number)==='4';
+  const withoutContract=roomFour&&monthly;
+  const minimum=withoutContract?1:6;
   const selectedMonths = useMemo(() => {
     if (!startDate || !endDate || endDate < startDate) return 0;
     return diffMonths(startDate, endDate);
   }, [startDate, endDate]);
 
   const reservationPrice = useMemo(
-    () => rentalMonthlyPrice(room, selectedMonths) ?? effectivePrice,
-    [room, selectedMonths, effectivePrice],
+    () => rentalMonthlyPrice(room, withoutContract?0:selectedMonths) ?? effectivePrice,
+    [room, selectedMonths, effectivePrice, withoutContract],
   );
 
   const roomPhotos = useMemo(() => {
@@ -388,7 +393,7 @@ const mapPayload = useMemo(
       let privateRegistry = {};
       try { privateRegistry = JSON.parse(localStorage.getItem("skylines.owner.registry") || "{}"); } catch {}
       const liveOwner = allLive.find((item) => item?.kind === "skylines.owner.profile" && String(item?.id) === String(owner));
-      const ownerData = pageState?.ownerRaw || liveOwner?.attrs || privateRegistry?.[owner] || {};
+      const ownerData = { ...privateRegistry?.[owner], ...liveOwner?.attrs, ...pageState?.ownerRaw };
       if (!ownerData?.nombreCompleto || !ownerData?.documento) throw new Error("No se pudo verificar la relación privada entre esta propiedad y su propietario.");
       const draft = buildRentalContractDraft({
         property: {
@@ -467,8 +472,8 @@ const mapPayload = useMemo(
     }
 
     const meses = diffMonths(startDate, endDate);
-    if (meses < 6) {
-      setFlowError("El contrato debe ser de al menos 6 meses.");
+    if (endDate < addMonths(startDate,minimum)) {
+      setFlowError(`El plazo mínimo es de ${minimum} mes(es).`);
       return;
     }
 
@@ -488,7 +493,7 @@ const mapPayload = useMemo(
       state: {
         propertyId,
         owner,
-        amount: reservationPrice,
+        amount: reservationPrice, withoutContract, months:meses,
         currency: effectiveCurrency,
         roomId: room.number,
         roomLabel,
@@ -510,7 +515,7 @@ const mapPayload = useMemo(
         },
 
         ownerRaw: pageState?.ownerRaw || null,
-        contractDefaults: room?.contractDefaults || {},
+        contractDefaults: withoutContract?{}:room?.contractDefaults || {},
 
         address: address || "",
         city: city || "",
@@ -729,14 +734,14 @@ const mapPayload = useMemo(
 
         <ButtonWrapper>
           {canManageRental?<ContractButton type="button" onClick={handleCreateContract} disabled={!room?.available}>
-            Crear contrato
+            Preparar y firmar contrato
           </ContractButton>:null}
           {canManageRental?<ContractButton type="button" onClick={()=>void changeAvailability()} disabled={availabilityBusy||['HELD','OCCUPIED'].includes(room?.state)}>{availabilityBusy?'Guardando…':room?.available?'Pausar disponibilidad':'Marcar disponible'}</ContractButton>:null}
           <CircleButton
             onClick={() => void beginSelfReservation()}
           >
             <Check size={19} color="white" />
-            Reservar entrada
+            Reservar y revisar contrato
           </CircleButton>
         </ButtonWrapper>
         {!showModal&&flowError?<p role="alert">{flowError}</p>:null}
@@ -822,6 +827,10 @@ const mapPayload = useMemo(
                 </Field>
               </FieldGrid>
 
+              {roomFour&&<Field><label htmlFor="rent-mode">Modalidad</label><select id="rent-mode" value={withoutContract?'monthly':'contract'} onChange={e=>{const monthly=e.target.value==='monthly';setMonthly(monthly);setFlowError('');if(startDate)setEndDate(addMonths(startDate,monthly?1:6))}}>
+                <option value="contract">Contrato de 6 meses o más · {formatRentalMoney(rentalMonthlyPrice(room,6),effectiveCurrency)} / mes</option>
+                <option value="monthly">Sin contrato · {formatRentalMoney(rentalMonthlyPrice(room,0),effectiveCurrency)} / mes</option>
+              </select></Field>}
               <DatePanel>
                 <DatePanelTitle>
                   <CalendarDays size={16} />
@@ -838,19 +847,19 @@ const mapPayload = useMemo(
                         const v = e.target.value;
                         setStartDate(v);
 
-                        if (!endDate || diffMonths(v, endDate) < 6) {
-                          setEndDate(addMonths(v, 6));
+                        if (!endDate || endDate < addMonths(v,minimum)) {
+                          setEndDate(addMonths(v, minimum));
                         }
                       }}
                     />
                   </Field>
 
                   <Field>
-                    <label>Fin mínimo 6 meses</label>
+                    <label>{withoutContract?'Fin · mínimo 1 mes':'Fin mínimo 6 meses'}</label>
                     <input
                       type="date"
                       value={endDate}
-                      min={startDate ? addMonths(startDate, 6) : undefined}
+                      min={startDate ? addMonths(startDate, minimum) : undefined}
                       onChange={(e) => setEndDate(e.target.value)}
                       disabled={!startDate}
                     />
@@ -880,7 +889,7 @@ const mapPayload = useMemo(
                 {identityGate.action === "retry-owner" ? <button type="button" onClick={() => { setIdentityGate(null); void handleCreateContract(); }}>Reintentar</button> : null}
                 <button type="button" onClick={() => setIdentityGate(null)}>Cancelar</button>
               </Actions>
-              {identityGate.action === "verify" && inlineIdentity ? <Suspense fallback={<p>Abriendo tu identidad privada…</p>}><PrivateIdentityEditor allLive={mtLiveSnapshot()} activeActor={reservationActor} initialView="profile" initialProfileSection="private" identityJurisdiction={{ country: "PY", region: "Canindeyú", city: "Salto del Guairá" }} minimalEmbed onProfileDone={() => setInlineIdentity(false)} onPrivateIdentitySaved={async () => { const allLive = mtLiveSnapshot(); const role = await resolveRentalActorRole(allLive, String(owner || "")); const adult = await verifyAdultForJurisdiction(allLive, role.identity.actorId, { country: "PY", region: "Canindeyú" }); if (!adult.verified) throw Error("Todavía no pudimos verificar la identidad requerida."); await prefillPrivateIdentity(); sessionStorage.removeItem("skylines.pendingReservation"); setInlineIdentity(false); setIdentityGate(null); setShowModal(true); }}/></Suspense> : null}
+              {identityGate.action === "verify" && inlineIdentity ? <Suspense fallback={<LoadingState label="Abriendo tu identidad privada…"/>}><PrivateIdentityEditor allLive={mtLiveSnapshot()} activeActor={reservationActor} initialView="profile" initialProfileSection="private" identityJurisdiction={{ country: "PY", region: "Canindeyú", city: "Salto del Guairá" }} minimalEmbed onProfileDone={() => setInlineIdentity(false)} onPrivateIdentitySaved={async () => { const allLive = mtLiveSnapshot(); const role = await resolveRentalActorRole(allLive, String(owner || "")); const adult = await verifyAdultForJurisdiction(allLive, role.identity.actorId, { country: "PY", region: "Canindeyú" }); if (!adult.verified) throw Error("Todavía no pudimos verificar la identidad requerida."); await prefillPrivateIdentity(); sessionStorage.removeItem("skylines.pendingReservation"); setInlineIdentity(false); setIdentityGate(null); setShowModal(true); }}/></Suspense> : null}
             </ModalContent>
           </ModalOverlay>
         )}

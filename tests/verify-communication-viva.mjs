@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {communicationWebhook} from '../server/booking/communication-webhook.mjs';
+import {livingBookingHandler} from '../server/booking/http.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes} from 'node:crypto';
+import {sharedCommunicationHost} from '../server/booking/communication-host.mjs';
 import {NodeCommunication} from '../server/booking/communication.mjs';
 import {telegramCommunicationAdapter} from '../server/booking/communication-telegram.mjs';
 import {normalizeTelegramUpdate,internationalPhone,renderCommunicationTemplate} from '../src/communication/contracts.mjs';
+assert.equal(sharedCommunicationHost({},'https://communication.example').webhookUrl('any-node','telegram','123'),'https://communication.example/api/communication/v1/webhook/telegram/123');
+assert.throws(()=>sharedCommunicationHost({},'http://communication.example'),/PUBLIC_ORIGIN/);
+assert.throws(()=>sharedCommunicationHost({},'https://user:secret@communication.example'),/PUBLIC_ORIGIN/);
 const db=new DatabaseSync(':memory:');
 const store={db,access:async(proof)=>{assert.equal(proof,'authorized');},transaction(fn){db.exec('BEGIN IMMEDIATE');try{const result=fn();db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}};
 let sends=0,secret;
@@ -52,4 +59,24 @@ assert.throws(()=>official.verifyWebhook(credentials,{'x-telegram-bot-api-secret
 assert.equal(official.verifyWebhook(credentials,{'x-telegram-bot-api-secret-token':credentials.webhookSecret},update).externalEventId,'1');
 const failed=telegramCommunicationAdapter({fetchImpl:async()=>{throw Error('sensitive raw error');}});
 await assert.rejects(()=>failed.health(credentials),error=>error.message==='PROVIDER_RESULT_UNKNOWN');
+// Two named fixtures exercise a single HTTP service and provider-ID routing.
+const nodeSecrets=new Map();
+host.credentialsFor=async(node)=>({token:node});
+host.adapters.telegram={...adapter,health:async(credentials)=>({id:credentials.token==='fixture:bassi'?'101':'202'}),connect:async(value)=>{nodeSecrets.set(value.token,value.webhookSecret);}};
+for(const node of ['fixture:bassi','fixture:lua'])await communication.handle('authorized',node,'communication.connect',{channel:'telegram',expectedRevision:0});
+const webhook=communicationWebhook(communication),api=livingBookingHandler(store,{communication});
+const server=createServer((req,res)=>req.url.includes('/webhook/')?webhook(req,res):api(req,res));
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+try{
+ const base='http://127.0.0.1:'+server.address().port;
+ for(const [node,id] of [['fixture:bassi','101'],['fixture:lua','202']]){
+  const response=await fetch(base+'/api/communication/v1/webhook/telegram/'+id,{method:'POST',headers:{'Content-Type':'application/json',secret:nodeSecrets.get(node)},body:JSON.stringify({...update,update_id:77,message:{...update.message,text:'isolated fixture'}})});
+  assert.equal(response.status,200);
+  assert.equal(db.prepare('SELECT count(*) n FROM communication_events WHERE node_id=? AND event_id=?').get(node,'77').n,1);
+ }
+ const cross=await fetch(base+'/api/communication/v1/webhook/telegram/101',{method:'POST',headers:{secret:nodeSecrets.get('fixture:lua')},body:JSON.stringify(update)});assert.equal(cross.status,403);
+ const missing=await fetch(base+'/api/communication/v1/webhook/telegram/999',{method:'POST',body:JSON.stringify(update)});assert.equal(missing.status,403);
+ const payload={nodeId:'fixture:bassi',op:'catalog'};
+ const nonCommunication=await fetch(base+'/api/communication/v1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});assert.equal(nonCommunication.status,400);
+}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 db.close();console.log('Communication Viva: authority, encryption, isolation, revision, consent, deduplication, opt-out and disconnect PASS (fixture adapter; no real provider send).');

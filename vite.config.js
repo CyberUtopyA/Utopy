@@ -1,3 +1,4 @@
+import {placeSearchHandler} from "./server/booking/place-search.mjs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -5,10 +6,17 @@ import { VitePWA } from "vite-plugin-pwa";
 import { readFile } from "node:fs/promises";
 import { frontendPrivacyGuard } from "./frontendPrivacyGuard.js";
 
+// Middleware contract tests and parallel dev servers must not invalidate the
+// dependency files of the browser's running server (504 Outdated Optimize Dep).
+const viteCli = process.argv.some(value => /[/\\]vite[/\\]bin[/\\]vite\.js$/.test(value));
+const portArgument = process.argv.indexOf('--port');
+const cachePort = portArgument >= 0 && /^\d+$/.test(process.argv[portArgument + 1] || '') ? process.argv[portArgument + 1] : '5173';
+
 function liveNodeDevProxy() {
   return {
     name: "utopy-live-node-dev-proxy",
     configureServer(server) {
+      server.middlewares.use("/api/places/v1",placeSearchHandler);
       server.middlewares.use("/api/node-live.php", async (request, response) => {
         try {
           const requestUrl = new URL(request.url || "", "http://localhost");
@@ -58,6 +66,20 @@ function liveNodeDevProxy() {
 }
 
 export default defineConfig({
+  cacheDir: `node_modules/.vite/${viteCli ? `market-${cachePort}` : 'contract-tools'}`,
+  // Prebundle lazy map dependencies in development so their first request cannot
+  // invalidate the dependency graph during navigation. The browser still loads
+  // the geographic engine only when its lazy view is opened.
+  optimizeDeps: { include: ['leaflet', 'react-leaflet'] },
+  server: {
+    proxy: {
+      '/api/mobility': { target: process.env.UTOPY_COMMUNICATION_PROXY || 'http://127.0.0.1:8787', changeOrigin: false },
+      '/api/communication': {
+        target: process.env.UTOPY_COMMUNICATION_PROXY || 'http://127.0.0.1:8787',
+        changeOrigin: false,
+      },
+    },
+  },
   plugins: [
     frontendPrivacyGuard(),
     liveNodeDevProxy(),
@@ -78,10 +100,12 @@ export default defineConfig({
       ],
 
       manifest: {
-        name: "UTOPY MT · Territorios y Comunidades Vivas",
-        short_name: "UTOPY MT",
+        name: "UTOPY · MS Market",
+        short_name: "UTOPY",
         description: "Personas, comunidades y capacidades conectadas. MS Market como motor comercial.",
-        start_url: "/mt",
+        // Preserve the installed app identifier while using one canonical entry.
+        id: "/mt",
+        start_url: "/",
         scope: "/",
         display: "standalone",
         orientation: "portrait",

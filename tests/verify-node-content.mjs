@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,writeFile,mkdir} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {createHash} from 'node:crypto';
+import {LivingBookingStore} from '../server/booking/store.mjs';
+import {NodeContent} from '../server/booking/node-content.mjs';
+const dir=await mkdtemp(join(tmpdir(),'utopy-node-content-')),path=join(dir,'facts.sqlite');
+let now=Date.parse('2026-11-26T00:00:00Z'),revoked=false,uploads=0;
+const proof=(node='node:one')=>({node,actor:'actor:owner',simulation:true,nonTradable:true});
+const authorize=async({proof,nodeId,action})=>{assert(proof.simulation&&proof.nonTradable);return !revoked&&proof.node===nodeId?{verified:true,actorId:proof.actor,nodeId,allowedActions:[action]}:null;};
+let store=new LivingBookingStore(path,{authorize,now:()=>now});
+const options={uploadMedia:async({name})=>{uploads++;return {confirmed:true,url:`https://media.example.test/${name}`};},prepareMedia:async({bytes})=>({bytes,mime:'image/webp'}),authorizeScheduled:async()=>!revoked,getManifest:async node=>({attrs:{nodeId:node,slug:'test-node'}})};
+let content=new NodeContent(store,options);
+const bytes=Buffer.from('RIFF0000WEBPsimulation-nontradable'),checksum=createHash('sha256').update(bytes).digest('hex');
+try{
+ const cfg={schema:'utopy.living-booking/1',nodeId:'node:one',name:'Simulation',timeZone:'America/Asuncion',confirmation:'automatic',slotMinutes:15,presentation:{preset:'standard'},gallery:[],resources:[{id:'worker:one',name:'Simulation',kind:'professional',windows:[{day:4,start:'09:00',end:'12:00'}],blocks:[]}],services:[{id:'service:one',name:'Simulation service',category:'Test',description:'Published fixture',image:'',price:null,currency:'PYG',durationMinutes:30,active:true,professionalIds:['worker:one'],resourceIds:[],acceptsReferences:false}]};await store.configure(proof(),'node:one',cfg,0);
+ await assert.rejects(()=>content.handle(proof('node:other'),'node:one','content.list',{}),/FORBIDDEN/);
+ const begin=await content.handle(proof(),'node:one','content.begin',{mime:'image/webp',size:bytes.length,checksum});
+ await assert.rejects(()=>content.handle(proof('node:other'),'node:other','content.chunk',{uploadId:begin.uploadId,position:0,base64:bytes.toString('base64')}),/UPLOAD_UNAVAILABLE/);
+ await content.handle(proof(),'node:one','content.chunk',{uploadId:begin.uploadId,position:0,base64:bytes.toString('base64')});const {asset}=await content.handle(proof(),'node:one','content.finish',{uploadId:begin.uploadId});
+ assert.equal((await content.handle(proof(),'node:one','content.begin',{mime:'image/webp',size:bytes.length,checksum})).asset.id,asset.id);assert.equal(uploads,1);
+ const post={id:'post:one',assetIds:[asset.id],title:'Fixture',description:'',layout:'post',status:'draft',order:0};
+ await assert.rejects(()=>content.handle(proof('node:other'),'node:other','content.save',{post,version:0}),/INVALID_MEDIA/);
+ let saved=(await content.handle(proof(),'node:one','content.save',{post,version:0})).post;assert.equal(content.feed('node:one').posts.length,0);
+ await assert.rejects(()=>content.handle(proof(),'node:one','content.save',{post:{...saved,status:'published'},version:1}),/PUBLICATION_CONSENT_REQUIRED/);
+ await assert.rejects(()=>content.handle(proof(),'node:one','content.save',{post:{...saved,referenceType:'service',referenceId:'nonexistent'},version:1,referenceConsent:true}),/REFERENCE_UNAVAILABLE/);
+ saved=(await content.handle(proof(),'node:one','content.save',{post:{...saved,status:'published',referenceType:'service',referenceId:'service:one'},version:1,referenceConsent:true,publicationConsent:true})).post;assert.equal(content.feed('node:one').posts[0].serviceId,'service:one');
+ const slot=store.slots('node:one','2026-11-26','service:one','worker:one')[0];assert(slot);const booking=await store.command(proof(),'node:one','simulation-request',{op:'create',date:'2026-11-26',start:slot.start,serviceId:content.feed('node:one').posts[0].serviceId,professionalId:'worker:one'});assert.equal(booking.booking.status,'confirmed');await assert.rejects(()=>store.command(proof(),'node:one','simulation-conflict',{op:'create',date:'2026-11-26',start:slot.start,serviceId:'service:one',professionalId:'worker:one'}),/SLOT_OCCUPIED/);
+ await assert.rejects(()=>content.handle(proof(),'node:one','content.save',{post:saved,version:1}),/VERSION_CONFLICT/);
+ store.close();store=new LivingBookingStore(path,{authorize,now:()=>now});content=new NodeContent(store,options);assert.equal(content.feed('node:one').posts.length,1);assert.equal(content.feed('node:other').posts.length,0);
+ saved=(await content.handle(proof(),'node:one','content.save',{post:{...saved,layout:'story',status:'scheduled',publishAt:new Date(now+60000).toISOString()},version:saved.version,referenceConsent:true,publicationConsent:true})).post;assert.equal(content.feed('node:one').posts.length,0);assert.equal(content.feed('node:one').initialized,true,'scheduled or hidden media must not resurrect static content');now+=61000;revoked=true;await content.tick('node:one');assert.equal(content.feed('node:one').posts.length,0);revoked=false;await content.tick('node:one');assert.equal(content.feed('node:one').posts.length,1);now+=86400000;await content.tick('node:one');assert.equal(content.feed('node:one').posts.length,0);
+ const pkg=join(dir,'package');await mkdir(pkg);const video=Buffer.from([0,0,0,20,...Buffer.from('ftypisom-fixture')]);const sha=createHash('sha256').update(video).digest('hex');await writeFile(join(pkg,'video.mp4'),video);await writeFile(join(pkg,'image.webp'),bytes);await writeFile(join(pkg,'manifest.json'),JSON.stringify({schema:'utopy.node.media.carousel.v1',target:{nodeSlug:'test-node'},posts:[{id:'import:one',title:'Fixture',sha256:sha,bytes:video.length,video:'video.mp4',poster:'image.webp',carouselCover:'image.webp',order:1,serviceLink:{searchHints:['simulation']}}]}));content.importDirectory=pkg;await content.handle(proof(),'node:one','content.import',{});await content.handle(proof(),'node:one','content.import',{});assert.equal(content.list('node:one').filter(p=>p.id==='import:one').length,1);assert.equal(content.list('node:one').find(p=>p.id==='import:one').status,'draft');assert.equal(content.list('node:one').find(p=>p.id==='import:one').serviceId,null);
+ console.log('PASS: persistence, node isolation, permission denial, chunk ownership, deduplication, draft privacy, publication/link consent, existing service only, atomic booking/conflict, version conflict, scheduled authority, story expiry, import idempotence. Fixtures use simulation:true/nonTradable:true; provider and identity transport are mocked.');
+}finally{store.close();await rm(dir,{recursive:true,force:true});}

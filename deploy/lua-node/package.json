@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node --experimental-sqlite server/booking/run.mjs",
+    "start": "node --experimental-sqlite app.cjs",
+    "enroll": "node --experimental-sqlite server/booking/enroll-access.mjs",
     "provision": "node server/booking/provision-node.mjs",
     "preflight": "node --experimental-sqlite server/booking/preflight.mjs"
   },

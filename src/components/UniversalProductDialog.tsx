@@ -149,6 +149,7 @@ type Props = {
   onClose: () => void;
   onBuy: (product: UniversalProductView) => void;
   onConsult: (product: UniversalProductView) => void;
+  purchaseLabel?:string;
 };
 
 function firstText(...values: unknown[]) {
@@ -158,7 +159,7 @@ function firstText(...values: unknown[]) {
   return "";
 }
 
-export default function UniversalProductDialog({ open, product, onClose, onBuy, onConsult }: Props) {
+export default function UniversalProductDialog({ open, product, onClose, onBuy, onConsult,purchaseLabel='Comprar' }: Props) {
   const [fullscreen, setFullscreen] = useState(false);
   const orderPresence=useNodeOrderPresence(product?.sellerNodeId||'',open);
   const paused=orderPresence.checking||orderPresence.status==='paused'||orderPresence.status==='resting';
@@ -230,7 +231,7 @@ export default function UniversalProductDialog({ open, product, onClose, onBuy, 
           <NetworkDetails><summary>⚙️ Detalles de red</summary><div>Nodo: {firstText(product.source?.attrs?.nodeId, product.source?.meta?.originNode, product.source?.meta?.authority, product.source?.attrs?.sellerId, "No publicado")}</div><div>Dato vivo: {product.id}</div></NetworkDetails>
           <Actions><button type="button" className="share" aria-label="Compartir producto" onClick={() => { void share().catch(() => {}); }}>
             <ShareIcon />
-          </button><button type="button" className="secondary" onClick={() => onConsult(product)}>Consultar</button><button type="button" className="primary" onPointerEnter={prefetchProductCheckout} onFocus={prefetchProductCheckout} disabled={paused || !product.available || !reality.availabilityKnown || reality.consultationOnly || product.finalPrice == null} onClick={(event) => inspectWithMotion(event.currentTarget.closest('[role="dialog"]') as HTMLElement || event.currentTarget, () => onBuy(product))}>Comprar</button></Actions>
+          </button><button type="button" className="secondary" onClick={() => onConsult(product)}>Consultar</button><button type="button" className="primary" onPointerEnter={prefetchProductCheckout} onFocus={prefetchProductCheckout} disabled={paused || !product.available || !reality.availabilityKnown || reality.consultationOnly || product.finalPrice == null} onClick={(event) => inspectWithMotion(event.currentTarget.closest('[role="dialog"]') as HTMLElement || event.currentTarget, () => onBuy(product))}>{purchaseLabel}</button></Actions>
         </Body>
       </Dialog>
       {fullscreen && product.image ? <Fullscreen ref={fullscreenSurface} role="dialog" aria-modal="true" aria-label="Imagen del producto" onClick={(event) => { event.stopPropagation(); setFullscreen(false); }}><button type="button" aria-label="Cerrar imagen">×</button><img src={product.image} alt={product.title} /></Fullscreen> : null}
@@ -238,11 +239,11 @@ export default function UniversalProductDialog({ open, product, onClose, onBuy, 
   );
 }
 
-const Backdrop = styled.div`position:fixed;inset:0;z-index:9996;display:grid;place-items:center;padding:18px;background:rgba(3,14,8,.54);backdrop-filter:blur(10px);@media(max-width:640px){place-items:end center;padding:0;}`;
-const Dialog = styled.div`width:min(760px,96vw);max-height:92dvh;overflow:auto;display:grid;grid-template-columns:minmax(260px,.92fr) minmax(0,1.08fr);border:1px solid rgba(255,255,255,.72);border-radius:32px;background:linear-gradient(150deg,rgba(255,255,255,.97),rgba(244,251,247,.93));box-shadow:0 30px 90px rgba(0,20,8,.3);@media(max-width:640px){width:100%;max-width:100vw;max-height:95dvh;grid-template-columns:1fr;border-radius:28px 28px 0 0;}`;
-const Media = styled.div`min-height:360px;display:grid;place-items:center;overflow:hidden;background:linear-gradient(145deg,#edf6f0,#e5f0e9);font-size:54px;button{width:100%;height:100%;padding:0;border:0;background:transparent;cursor:zoom-in}img{width:100%;height:100%;object-fit:cover;}@media(max-width:640px){min-height:220px;max-height:36dvh;}`;
+const Backdrop = styled.div`position:fixed;inset:0;z-index:9996;display:grid;place-items:stretch;padding:0;background:#faf9f6;@media(max-width:640px){place-items:end center;padding:0;}`;
+const Dialog = styled.div`width:100%;height:100svh;max-height:100svh;overflow:auto;display:grid;grid-template-columns:minmax(260px,.92fr) minmax(0,1.08fr);border:1px solid rgba(255,255,255,.72);border-radius:0;background:#faf9f6;box-shadow:0 30px 90px rgba(0,20,8,.3);@media(max-width:640px){width:100%;max-width:100vw;height:100svh;max-height:100svh;grid-template-columns:1fr;border-radius:0;}`;
+const Media = styled.div`min-height:360px;display:grid;place-items:center;overflow:hidden;background:linear-gradient(145deg,#edf6f0,#e5f0e9);font-size:54px;button{width:100%;height:100%;padding:0;border:0;background:transparent;cursor:zoom-in}img{width:100%;height:100%;max-height:100svh;object-fit:contain;}@media(max-width:640px){min-height:220px;max-height:38svh;}`;
 const Body = styled.div`min-width:0;display:grid;align-content:start;gap:12px;padding:22px;@media(max-width:640px){padding:18px 16px calc(16px + env(safe-area-inset-bottom));}`;
-const Header = styled.header`display:flex;justify-content:space-between;align-items:flex-start;gap:14px;h2{margin:0;font-size:24px;line-height:1.1;}p{margin:6px 0 0;color:#5c6b62;font-size:13px;}p a{color:inherit;font-weight:800;text-decoration:none}p a:hover{text-decoration:underline}button{width:42px;height:42px;flex:0 0 auto;border:1px solid #dce5df;border-radius:999px;background:#fff;font-size:21px;cursor:pointer;}`;
+const Header = styled.header`display:flex;justify-content:space-between;align-items:flex-start;gap:14px;h2{margin:0;font-size:24px;line-height:1.1;}p{margin:6px 0 0;color:#5c6b62;font-size:13px;}p a{color:inherit;font-weight:800;text-decoration:none}p a:hover{text-decoration:underline}button{position:fixed;top:max(12px,env(safe-area-inset-top));right:16px;z-index:2;width:44px;height:44px;flex:0 0 auto;border:1px solid #dce5df;border-radius:999px;background:#fff;font-size:21px;cursor:pointer;}`;
 const Collection = styled.div`width:max-content;padding:6px 10px;border:1px solid #ddd6fe;border-radius:999px;background:#f5f3ff;color:#6d28d9;font-size:10px;font-weight:950;letter-spacing:.08em;`;
 const Price = styled.div`display:grid;gap:3px;s{color:#8b9690;font-size:13px;}strong{font-size:30px;line-height:1;color:#10251a;}em{width:max-content;margin-top:5px;padding:7px 10px;border-radius:999px;background:#fff1f2;color:#b42335;font-size:12px;font-style:normal;font-weight:950;}`;
 const Installments = styled.div`padding:10px 12px;border-radius:15px;background:#eef8f1;color:#17643a;font-size:12px;font-weight:900;`;

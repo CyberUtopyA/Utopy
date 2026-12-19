@@ -1,3 +1,7 @@
+import {catalogCartItem} from '../mt/catalogCart';
+import '../components/marketCatalog.css';
+import LoadingState from '../components/LoadingState';
+import '../components/tuEspacio.css';
 // Mercado.tsx (actualizado completo)
 // ✅ Responsive mobile/tablet
 // ✅ Tabs/botones abajo (bottom nav) + "Producir" solo icono
@@ -27,6 +31,7 @@ import {
   MapPinned,
   Compass,
   Home,
+  LayoutGrid,
   Activity,
   Search,
   UserRound,
@@ -673,10 +678,6 @@ const NavMoreIcon = styled.span`
     bottom: 24px;
   }
 `;
-const CircularLoading = styled.div`
-  position:fixed;inset:0;z-index:1000;display:grid;place-items:center;align-content:center;gap:10px;background:#f6f8f7;color:#0f172a;
-  span{font-size:34px}b{font-size:13px}
-`;
 const LivingSpaceLayer = styled.div`
   position: fixed; inset: calc(var(--market-header-height, 64px) + 8px) 0 calc(82px + env(safe-area-inset-bottom));
   z-index: 45; overflow: hidden; border-radius: 24px;
@@ -1145,15 +1146,15 @@ const BottomNav = styled.div`
 `;
 
 const BottomInner = styled.div`
-  width: min(520px, 100%);
+  width: min(320px, 100%);
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px;
   padding: 8px 6px;
   border-radius: 25px;
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: #fffdf8;
+  border: 1px solid #e4dacb;
   box-shadow: 0 12px 35px rgba(15, 23, 42, 0.10);
   backdrop-filter: blur(18px);
   pointer-events: auto;
@@ -2207,6 +2208,7 @@ const whatsappUrl = productForInfo ? buildWhatsappConsultUrl(productForInfo) : "
       <UniversalProductDialog
         open
         product={sharedView}
+        purchaseLabel="Agregar al carrito"
         onClose={onClose}
         onBuy={() => offer ? onCheckoutOffer(offer) : product ? onCheckoutProduct(product) : undefined}
         onConsult={() => offer ? onConsultOffer(offer) : product ? onConsultProduct(product) : undefined}
@@ -2414,7 +2416,7 @@ type MercadoLocalProps = {
   territoryMode?: boolean;
 };
 
-export default function MercadoLocal({ kioskMode = false, territoryMode=false }: MercadoLocalProps) {
+export default function MercadoLocal({ kioskMode = false, territoryMode=true }: MercadoLocalProps) {
   const headerRef = useRef<HTMLDivElement>(null);
   const [headerHeight, setHeaderHeight] = useState(64);
   useLayoutEffect(() => {
@@ -2440,14 +2442,18 @@ export default function MercadoLocal({ kioskMode = false, territoryMode=false }:
   const [cartOpen, setCartOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [profileQuickOpen, setProfileQuickOpen] = useState(false);
-  const [profileInitialSpace,setProfileInitialSpace]=useState<'home'|'value'>('home');
-  const [conversationsOpen, setConversationsOpen] = useState(false);
+  const [profileInitialSpace,setProfileInitialSpace]=useState<'home'|'value'|'workspace'>('workspace');
+  const [identityContext, setIdentityContext] = useState<CurrentIdentityContext | null>(null);
+const [spaceNavigation, updateSpaceNavigation] = useLivingSpaceNavigation(identityContext?.actorId || "");
+const conversationsOpen = Boolean(spaceNavigation.conversationOpen);
+const setConversationsOpen = (conversationOpen: boolean) => updateSpaceNavigation({ conversationOpen });
   useEffect(() => {
     const query = new URLSearchParams(location.search);
     if (query.get("conversations") === "1" || query.get("conversaciones") === "1") setConversationsOpen(true);
   }, [location.search]);
   const [cajeroPickerOpen, setCajeroPickerOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [checkoutCart,setCheckoutCart]=useState<any[]|undefined>();
   const [checkoutProd, setCheckoutProd] = useState<MtProduct | null>(null);
 const [checkoutOffer, setCheckoutOffer] = useState<MtOffer | null>(null);
   const [circularPurchaseContext, setCircularPurchaseContext] = useState<any | null>(() => {
@@ -2500,7 +2506,8 @@ const [lastCheckoutDocs, setLastCheckoutDocs] = useState<{
       if (timer != null) window.clearTimeout(timer);
     };
   }, []);
-  const { addToCart } = useCartStore();
+  const { addToCart,cart } = useCartStore();
+  const addCatalogItem=(raw:any)=>{const item=catalogCartItem(raw);if(!item)return false;addToCart(item);return true;};
   const { products, offers, cajeros, status, allLive, syncState, refresh, hadLocalState } = useMtClient();
   const routeProducts = useMemo(() => {
     const byId = new Map<string, any>();
@@ -2640,7 +2647,7 @@ const openLivingSpace = (projection: "orbit" | "map") => {
 };
 
 const selectMainTab = (next: Exclude<Tab, "circular">) => {
-  const root=territoryMode?'/mt':'/market';
+  const root='/market';
   if (next === "producir") { setTab("crear"); navigate(`${root}?tab=crear`); return; }
   navigate(`${root}?tab=${next}`);
   setTab(next);
@@ -3216,6 +3223,7 @@ function buildProductStockDV(product: any, nextStock: number) {
     return () => eng?.stop?.();
   }, []);
 const abrirCheckout = (p: MtProduct) => {
+  setCheckoutCart(undefined);
   const pAny = p as any;
   const threadId =
     pAny?.attrs?.contact?.threadId ||
@@ -3256,6 +3264,7 @@ pay: {
 };
 
 const abrirCheckoutDesdeOferta = (o: MtOffer) => {
+  setCheckoutCart(undefined);
   setCheckoutOffer(o);
 
   const linked = products.find((p) => String(p.id) === String(o.productoId));
@@ -3755,8 +3764,8 @@ const enrichedReplyOffer = useMemo(() => {
   return buildEnrichedOfferForAction(replyOffer, products);
 }, [replyOffer, products]);
 
-const [identityContext, setIdentityContext] = useState<CurrentIdentityContext | null>(null);
-const [spaceNavigation, updateSpaceNavigation] = useLivingSpaceNavigation(identityContext?.actorId || "");
+
+
 useEffect(() => {
   let mounted = true;
   void resolveCurrentIdentityContext({ allLive, activeActor: activeCajero })
@@ -3794,9 +3803,9 @@ const myLiveProfile = useMemo(() => {
   ) || null;
 }, [allLive, localBuyerActor]);
 const openMyLiveProfile = () => {
-  setProfileQuickOpen(true);
+  setProfileInitialSpace('workspace');setProfileQuickOpen(value=>!value);
 };
-useEffect(()=>{const params=new URLSearchParams(location.search);if(params.get('account')!=='1')return;setProfileQuickOpen(true);params.delete('account');navigate({pathname:location.pathname,search:params.toString()?`?${params}`:''},{replace:true,state:location.state});},[location.pathname,location.search,navigate]);
+useEffect(()=>{const params=new URLSearchParams(location.search);if(params.get('account')!=='1')return;setProfileInitialSpace(params.get('space')==='value'?'value':'workspace');setProfileQuickOpen(true);params.delete('account');navigate({pathname:location.pathname,search:params.toString()?`?${params}`:''},{replace:true,state:location.state});},[location.pathname,location.search,navigate]);
 const territorialFeedProducts = useMemo(() => {
   if (territorialMode === "explore") return displayedProducts;
   const need = myLiveProfile?.source || localBuyerActor;
@@ -4343,7 +4352,7 @@ useEffect(() => {
       price: rentalDisplayPrice(property.rooms, property.price, property.currency),
       previousPrice: null, badge: null, category: "vivienda alquiler rental property",
       catalogCategory:String(property.propertyType||property.tipo||''),
-      financeAvailable: false, available: true, raw: property,
+      financeAvailable: false, available: true, viewKind: "property", href: `/skylines/propiedad/${encodeURIComponent(property.id)}`, raw: property,
     };});
     return [...productItems, ...housingItems];
   }, [territorialFeedProducts, displayedProducts, territoryMode, allLive]);
@@ -4362,17 +4371,17 @@ useEffect(() => {
     return () => window.cancelAnimationFrame(frame);
   }, [location.state, livingFeedItems.length, syncState]);
   return (
-    <Page className={territoryMode?'mt-territory-root':undefined} style={{ "--market-header-height": `${headerHeight}px` } as React.CSSProperties}>
+    <Page className={`mt-unified-market ${territoryMode?'mt-territory-root':''}`} style={{ "--market-header-height": `${headerHeight}px` } as React.CSSProperties}>
       {/* ✅ Header compacto */}
       <TopBar ref={headerRef}>
         <TopInner>
-         <Brand type="button" aria-label="Volver al inicio de MS Market" onClick={() => selectMainTab("mercado")}>
+         <Brand className="mt-home-brand" type="button" aria-label="Volver al inicio de MS Market" onClick={() => selectMainTab("mercado")}>
   <BrandEyebrow>UTOPÝ</BrandEyebrow>
-  <BrandTitle>{territoryMode?'MT':'MS MARKET'}</BrandTitle>
+  <BrandTitle>MS MARKET</BrandTitle>
 </Brand>
-          {tab !== "circular" && tab !== "mercado" ? <HeaderSearch type="button" onClick={() => openLivingSpace("map")} aria-label="Buscar productos, tiendas o servicios"><Search/><span>Buscar productos, tiendas o servicios</span></HeaderSearch> : null}
+          {tab !== "circular" && tab !== "mercado" && tab !== "mis_pedidos" ? <HeaderSearch type="button" onClick={() => openLivingSpace("map")} aria-label="Buscar productos, tiendas o servicios"><Search/><span>Buscar productos, tiendas o servicios</span></HeaderSearch> : null}
           <RightTools>
-  <HeaderMore><summary aria-label="Más herramientas">⋯</summary><div><label>Red y catálogo
+  <HeaderMore style={tab==='mercado'||tab==='mis_pedidos'?{display:'none'}:undefined}><summary aria-label="Más herramientas">⋯</summary><div><label>Red y catálogo
   <MiniSelect
     value={nsFilter}
     onChange={(e) => setNsFilter(e.target.value)}
@@ -4407,15 +4416,15 @@ useEffect(() => {
   <span className="frequency-glyph" aria-hidden="true">⌁</span>
  </IconGhostBtn>
   </div></HeaderMore>
-  <PillBtn onClick={() => setCartOpen(true)} aria-label="Abrir carrito" title="Carrito">
-    <ShoppingCart />
+  <PillBtn className="utopy-header-cart" onClick={() => setCartOpen(true)} aria-label="Abrir carrito" title="Carrito">
+    <ShoppingCart />{cart.length>0&&<span className="utopy-cart-count">{cart.reduce((sum,item)=>sum+item.qty,0)}</span>}
   </PillBtn>
-  <IconGhostBtn onClick={() => setProfileQuickOpen(true)} title="Mi identidad UTOPY" aria-label="Abrir Perfil Vivo" style={{ borderRadius:"50%",background:"#eee6ff",border:"2px solid #fff",boxShadow:"0 0 0 1px #e6def1",overflow:"hidden" }}>
+  <IconGhostBtn className="utopy-header-profile" onClick={() => {setProfileInitialSpace('workspace');setProfileQuickOpen(value => !value);}} title="Tu Espacio" aria-label="Abrir Tu Espacio" style={{ borderRadius:"50%",background:"#eee6ff",border:"2px solid #fff",boxShadow:"0 0 0 1px #e6def1",overflow:"hidden" }}>
     {myLiveProfile?.avatar ? <img src={myLiveProfile.avatar} alt="" loading="eager" decoding="async" style={{ width:34,height:34,borderRadius:"50%",objectFit:"cover" }}/> : <UserRound/>}
   </IconGhostBtn>
 </RightTools>
         </TopInner>
-<DesktopTabsRow>
+<DesktopTabsRow style={{display:"none"}}>
   <DesktopTabBtn active={tab === "mercado"} onClick={() => selectMainTab("mercado")}>
     <TabWrap>Inicio</TabWrap>
   </DesktopTabBtn>
@@ -4446,25 +4455,15 @@ useEffect(() => {
 
 </DesktopTabsRow>
       </TopBar>
-      <PresenceGlobalBlock>
+      <PresenceGlobalBlock style={tab === "mercado" ? { display: "none" } : undefined}>
   <PresenceRadar
     meId={localBuyerActor?.id}
     presences={radarPresences}
     minCount={2}
   />
 </PresenceGlobalBlock>
-{tab === "mercado" && visibleProducts[0] ? (
-  <Section style={{ marginTop: 12 }}>
-    <PresenceNowChip
-      presences={marketPresenceItems}
-      selfActorId={localBuyerActor?.id}
-      productId={String(visibleProducts[0]?.id || "")}
-      threadId={resolveProductThreadId?.(visibleProducts[0]) || ""}
-      minCount={1}
-    />
-  </Section>
-) : null}
-      <MtPresenceOverlay
+
+      {tab !== "mercado" ? <MtPresenceOverlay
   isMobile={typeof window !== "undefined" ? window.innerWidth <= 900 : false}
   onOpenProduct={(productId) => {
     const p = products.find((x) => String(x.id) === String(productId));
@@ -4500,22 +4499,23 @@ useEffect(() => {
   onOpenMarket={() => {
     setTab("mercado");
   }}
-/>
+/> : null}
 
-      <Content data-living-space={tab === "circular" ? spaceNavigation.projection : "feed"}>
-        {tab === "crear" ? <Suspense fallback={<p>Abriendo tu espacio para crear…</p>}><LivingCreationWorkspace allLive={allLive} activeActor={identityContext || localBuyerActor} initialText={spaceNavigation.query} onDraftTextChange={query => updateSpaceNavigation({ query })} contextRef={new URLSearchParams(location.search).get("createWith") || spaceNavigation.selectedRef} onActivity={section => { setActivityOperational(true); setProduceView(section); setTab("mis_pedidos"); navigate(`/market?tab=mis_pedidos&section=${section}`); }} onExplore={reference => { if (reference) updateSpaceNavigation({ selectedRef: reference }); openLivingSpace("map"); }} onChat={() => setConversationsOpen(true)} onOpenThread={openThreadGlobal} advanced={<ProducirPanel currentCajero={activeCajero}/>} /></Suspense> : null}
-        {tab !== "circular" && ["mis_pedidos", "producir"].includes(surfaceTab) ? <section className="utopy-ui utopy-card" style={{marginBottom:16}}><h2>Tu actividad</h2><p className="utopy-muted">Compras, conversaciones y trabajo, en un solo lugar.</p><nav className="utopy-activity-nav" aria-label="Actividad"><button className="utopy-button" type="button" aria-pressed={!activityOperational} onClick={() => { setActivityOperational(false); navigate("/market?tab=mis_pedidos"); }}>Mis compras</button>{activeCajero || identityContext?.actingAsNodeId || identityContext?.authorizations?.length ? <button className="utopy-button" type="button" aria-pressed={activityOperational} onClick={() => { setActivityOperational(true); navigate("/market?tab=mis_pedidos&section=trabajos"); }}>Trabajo y gestión de mi nodo</button> : null}<button className="utopy-button" type="button" onClick={() => setConversationsOpen(true)}>Chat Directo</button></nav></section> : null}
+      <Content className={territoryMode&&surfaceTab==="mercado"?"mt-immersive-content":undefined} data-living-space={tab === "circular" ? spaceNavigation.projection : "feed"}>
+        {tab === "crear" ? <Suspense fallback={<LoadingState label="Abriendo tu espacio para crear…"/>}><LivingCreationWorkspace allLive={allLive} activeActor={identityContext || localBuyerActor} initialText={spaceNavigation.query} onDraftTextChange={query => updateSpaceNavigation({ query })} contextRef={new URLSearchParams(location.search).get("createWith") || spaceNavigation.selectedRef} onActivity={section => { setActivityOperational(true); setProduceView(section); setTab("mis_pedidos"); navigate(`/market?tab=mis_pedidos&section=${section}`); }} onExplore={reference => { if (reference) updateSpaceNavigation({ selectedRef: reference }); openLivingSpace("map"); }} onChat={() => setConversationsOpen(true)} onOpenThread={openThreadGlobal} advanced={<ProducirPanel currentCajero={activeCajero}/>} /></Suspense> : null}
+        {tab!=="circular"&&["mis_pedidos","producir"].includes(surfaceTab)?<nav className="utopy-activity-toolbar" aria-label="Actividad"><button type="button" aria-pressed={!activityOperational} onClick={()=>{setActivityOperational(false);navigate('/market?tab=mis_pedidos');}}><PackageCheck size={18}/>Mis pedidos</button>{activeCajero||identityContext?.actingAsNodeId||identityContext?.authorizations?.length?<button type="button" aria-pressed={activityOperational} onClick={()=>{setActivityOperational(true);navigate('/market?tab=mis_pedidos&section=trabajos');}}><Activity size={18}/>Mi trabajo</button>:null}<button type="button" onClick={()=>setConversationsOpen(true)}><SendHorizonalIcon size={18}/>Conversaciones</button></nav>:null}
         {tab === "mercado" && (
           <Section>
             <UnifiedLivingMarket
               items={livingFeedItems}
+              onAddItem={addCatalogItem}
               catalogStatus={syncState}
               territoryMode={territoryMode}
               onValue={()=>{setProfileInitialSpace('value');setProfileQuickOpen(true);}}
               onChat={()=>setConversationsOpen(true)}
               actorId={identityContext?.actorId || ""}
               allLive={allLive}
-              highlights={<LivingHighlights allLive={allLive} actor={localBuyerActor} syncing={syncState === "syncing"} />}
+              highlights={<LivingHighlights allLive={allLive} actor={localBuyerActor} navigationActorId={identityContext?.actorId || ""} syncing={syncState === "syncing"} />}
               onProjection={(projection) => projection === "feed" ? closeCircular() : openLivingSpace(projection)}
               activityCount={livingActivityCount}
               onOpenItem={(item) => {
@@ -4523,14 +4523,14 @@ useEffect(() => {
                   const returnTo = `${location.pathname}${location.search}${location.hash}`;
                   const scrollY = window.scrollY;
                   sessionStorage.setItem("utopy.market.return", JSON.stringify({ returnTo, scrollY }));
-                  navigate(`/falcon/skylines/propiedad/${encodeURIComponent(String(item.id))}`, { state: { returnTo, scrollY } });
+                  navigate(`/skylines/propiedad/${encodeURIComponent(String(item.id))}`, { state: { returnTo, scrollY } });
                   return;
                 }
                 openProductRoute(item); setPublicProduct(item); setPublicOffer(null);
               }}
               onOpenNode={(item, seller) => {
                 const handle = profileHandleForIdentity(item, seller);
-                navigate(`/${handle}`, { state: { returnTo: `${location.pathname}${location.search}${location.hash}`, scrollY: window.scrollY } });
+                navigate(`/${encodeURIComponent(handle)}?full=1`, { state: { returnTo: `${location.pathname}${location.search}${location.hash}`, scrollY: window.scrollY } });
               }}
               onSearch={() => openLivingSpace("map")}
               onExplore={() => openLivingSpace("map")}
@@ -4542,7 +4542,7 @@ useEffect(() => {
                 const returnTo = `${location.pathname}${location.search}${location.hash}`;
                 const scrollY = window.scrollY;
                 sessionStorage.setItem("utopy.market.return", JSON.stringify({ returnTo, scrollY }));
-                navigate(`/falcon/${context}`, { state: { returnTo, scrollY } });
+                navigate(context==='skylines'?'/skylines':context==='capital'?'/skylines/capital':'/market', { state: { returnTo, scrollY } });
               }}
             />
             {!displayedProducts.length ? <div className="mt-6 rounded-[24px] bg-white p-6 text-center text-sm text-slate-600"><b>{syncState === "offline" ? "Todavía no hay contenido guardado" : "Descubriendo la red…"}</b><p className="mt-2">{syncState === "offline" ? "Volvé a intentarlo cuando tengas conexión." : "Las novedades aparecerán acá."}</p><button type="button" onClick={refresh} className="mt-3 rounded-full bg-slate-950 px-4 py-2 font-bold text-white">Actualizar</button></div> : null}
@@ -4550,7 +4550,7 @@ useEffect(() => {
         )}
         {tab === "circular" && (
   <LivingSpaceLayer role="region" aria-label="Explorar tu espacio vivo">
-  <Suspense fallback={<CircularLoading><span>🗺️</span><b>Abriendo Mapa Vivo…</b></CircularLoading>}>
+  <Suspense fallback={<LoadingState full label="Preparando Mapa Vivo"/>}>
   <CircularCenter
     allLive={allLive}
     initialProjection={spaceNavigation.projection}
@@ -4809,7 +4809,7 @@ useEffect(() => {
               </ProduceBlockSub>
               <ProduceDivider />
 
-              <Suspense fallback={<p>Abriendo tu cola de trabajo…</p>}><ProductionQueueWorkspace
+              <Suspense fallback={<LoadingState label="Abriendo tu cola de trabajo…"/>}><ProductionQueueWorkspace
                 allLive={allLiveClean}
                 preferredNodeId={identityContext?.actingAsNodeId || identityContext?.nodeId || null}
                 onOpenThread={openProductionThread}
@@ -4923,7 +4923,7 @@ useEffect(() => {
           </ProduceBlockSub>
           <ProduceDivider />
 
-          <Suspense fallback={<p>Abriendo creación…</p>}><LiveNetworkPanel allLive={allLive} activeActor={localBuyerActor} initialView="publish" minimalEmbed onOpenThread={openThreadGlobal}/></Suspense>
+          <Suspense fallback={<LoadingState label="Abriendo creación…"/>}><LiveNetworkPanel allLive={allLive} activeActor={localBuyerActor} initialView="publish" minimalEmbed onOpenThread={openThreadGlobal}/></Suspense>
           <details className="utopy-ui mt-4"><summary className="utopy-button">Publicación técnica y producción avanzada</summary><ProducirPanel currentCajero={activeCajero} /></details>
         </ProduceBlock>
       </ProduceCard>
@@ -5051,37 +5051,8 @@ useEffect(() => {
 {/* ✅ Bottom nav (mobile/tablet) */}
 {operationalPanelOpen ? <Suspense fallback={null}><NodeOperationPanel open allLive={allLive} activeActor={localBuyerActor} initialSection={operationalPanelSection} onClose={() => setOperationalPanelOpen(false)} /></Suspense> : null}
 {/* ✅ Bottom nav glass minimalista */}
-<BottomNav>
-  <BottomInner>
-    <NavBtn
-      active={tab === "mercado"}
-      onClick={() => selectMainTab("mercado")}
-      aria-label="Inicio"
-    >
-      <NavIcon><Home /></NavIcon><span>Inicio</span>
-    </NavBtn>
-    <NavBtn
-      active={tab === "categorias" || tab === "ofertas"}
-      onClick={() => territoryMode?selectMainTab("mercado"):openLivingSpace("map")}
-      aria-label={territoryMode?'Descubrir posibilidades':'Explorar'}
-    >
-      <NavIcon><Compass /></NavIcon><span>Explorar</span>
-    </NavBtn>
-    <NavBtn
-      active={tab === "crear"}
-      onClick={() => selectMainTab("producir")}
-      aria-label="Crear"
-    >
-      <NavIcon><CirclePlus /></NavIcon><span>Crear</span>
-    </NavBtn>
-    <NavBtn
-      active={tab === "mis_pedidos"}
-      onClick={() => selectMainTab("mis_pedidos")}
-      aria-label="Actividad"
-    >
-      <NavIcon><Activity /></NavIcon><span>Actividad</span>
-    </NavBtn>
-    <NavBtn active={profileQuickOpen} onClick={() => setProfileQuickOpen(true)} aria-label="Mi identidad UTOPY"><NavIcon><UserRound/></NavIcon><span>Perfil</span></NavBtn>
+<BottomNav style={tab === "mercado" ? { display: "none" } : undefined}>
+  <BottomInner><NavBtn active={tab==='mercado'} onClick={()=>selectMainTab('mercado')} aria-label="Descubrir"><NavIcon><Compass/></NavIcon><span>Descubrir</span></NavBtn><NavBtn active={profileQuickOpen} onClick={()=>{setProfileInitialSpace('workspace');setProfileQuickOpen(value=>!value);}} aria-label="Tu Espacio"><NavIcon><LayoutGrid/></NavIcon><span>Tu Espacio</span></NavBtn>
   </BottomInner>
 </BottomNav>
       {/* Carrito */}
@@ -5091,13 +5062,9 @@ useEffect(() => {
         activeCajero={activeCajero}
         onNeedCajero={() => setCajeroPickerOpen(true)}
         onCheckout={(payload) => {
-          const first = payload.items[0];
-          if (!first) return;
-          const p = products.find((x) => x.id === first.id);
-          if (p) {
-            setCheckoutProd(p);
-            setCheckoutOpen(true);
-          }
+          const lines=payload.items.map(line=>{const source=[...products,...routeProducts].find((item:any)=>item.id===line.id||(line.meta?.productId&&item.attrs?.productId===line.meta.productId));if(!source)throw new Error('No se pudo recuperar un producto. Actualizá el catálogo.');const checkout=universalProductToCheckoutProduct(projectUniversalProduct(source));return {...line,product:checkout};});
+          if(!lines.length)return;
+          setCheckoutOffer(null);setCheckoutCart(lines);setCheckoutProd(lines[0].product);setCheckoutOpen(true);
         }}
       />
 <PublicProductOfferModal
@@ -5140,12 +5107,12 @@ useEffect(() => {
   }}
   onCheckoutProduct={(p) => {
     setPublicOffer(null);
-    abrirCheckout(p);
+    if(addCatalogItem(p)){setPublicProduct(null);}
   }}
   onCheckoutOffer={(o) => {
     setPublicProduct(null);
     setPublicOffer(null);
-    abrirCheckoutDesdeOferta(o);
+    addCatalogItem(buildEnrichedOfferForAction(o,products));
   }}
   onConsultOffer={(o) => {
     const enriched = buildEnrichedOfferForAction(o, products);
@@ -5166,6 +5133,7 @@ useEffect(() => {
   <CheckoutModal
   open={checkoutOpen}
   product={checkoutProd}
+  cartLines={checkoutCart}
   activeCajero={activeCajero}
   onNeedCajero={() => setCajeroPickerOpen(true)}
   onOpenMap={(context) => {
@@ -5178,11 +5146,15 @@ useEffect(() => {
   onClose={() => {
   setCheckoutOpen(false);
   setCheckoutProd(null);
+  setCheckoutCart(undefined);
 }}
 onDone={async (payload) => {
+  if(!payload?.orderId)return;
+  if(checkoutCart){const store=useCartStore.getState();for(const line of checkoutCart){const opts={ns:line.meta?.ns,tokenAddr:line.meta?.token?.address||null};const current=store.cart.find(item=>item.id===line.id&&String(item.meta?.ns||'')===String(line.meta?.ns||'')&&String(item.meta?.token?.address||'')===String(line.meta?.token?.address||''));if(!current)continue;if(current.qty<=line.qty)store.removeFromCart(line.id,opts);else store.setQty(line.id,current.qty-line.qty,opts);}}
   setCheckoutOpen(false);
   setCheckoutProd(null);
 
+  setCheckoutCart(undefined);
   if (payload?.threadId) {
     setInboxThreadId(payload.threadId);
   }
@@ -5379,18 +5351,19 @@ onDone={async (payload) => {
       <LivingProfileQuickView
         open={profileQuickOpen}
         initialSpace={profileInitialSpace}
+        catalogStatus={syncState}
         allLive={allLive}
         activeActor={localBuyerActor}
         target={myLiveProfile || identityContext || localBuyerActor}
         own
-        onClose={() => {setProfileQuickOpen(false);setProfileInitialSpace('home');}}
+        onClose={() => {setProfileQuickOpen(false);setProfileInitialSpace('workspace');}}
         onSay={() => { setProfileQuickOpen(false); navigate("/market/mapa?view=publicar"); }}
         onEdit={() => { setProfileQuickOpen(false); navigate("/market?tab=circular&view=red&quick=profile"); }}
         onConversations={() => { setProfileQuickOpen(false); setConversationsOpen(true); }}
         onMap={() => { setProfileQuickOpen(false); navigate(`/market?tab=circular&view=mapa&focus=${encodeURIComponent(String(myLiveProfile?.id || localBuyerActor?.id || ""))}`); }}
         onFull={() => { const identity = myLiveProfile || identityContext || localBuyerActor; const handle = myLiveProfile?.handle || profileHandleForIdentity(identity, identityContext?.displayName || localBuyerActor?.name || "mi-perfil"); setProfileQuickOpen(false); navigate(`/${handle}`, { state: { returnTo: `${location.pathname}${location.search}${location.hash}`, scrollY: window.scrollY } }); }}
       />
-      {conversationsOpen ? <GlobalConversationsModal open onClose={() => setConversationsOpen(false)} from="market" returnTo={`${location.pathname}${location.search}${location.hash}`} onOpenProfile={openMyLiveProfile} /> : null}
+      {conversationsOpen ? <div hidden={profileQuickOpen}><GlobalConversationsModal open onClose={() => setConversationsOpen(false)} from="market" returnTo={`${location.pathname}${location.search}${location.hash}`} onOpenProfile={openMyLiveProfile} /></div> : null}
       <LiveSearchOverlay
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
@@ -5406,7 +5379,7 @@ onDone={async (payload) => {
             if (product) { setPublicProduct(product); setPublicOffer(null); }
             navigate(productPath(product || dv, routeProducts));
           } else if (kind === "property") {
-            navigate("/falcon/skylines");
+            navigate("/skylines");
           } else {
             setTab("circular");
           }

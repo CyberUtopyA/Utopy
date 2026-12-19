@@ -1,0 +1,40 @@
+﻿UTOPY · Capacidad multimedia universal
+
+Cambios sobre MS Market y el servidor existente de reservas. No es otro sitio.
+
+Frontend:
+- BusinessWorkspace → Contenido y BookingManager → Contenido.
+- BookingExperience y nodos sin agenda → NodeMediaFeed/NodeMediaCarousel compartidos.
+- El cliente utiliza las mismas firmas de Identidad Viva y booking.configure.
+- Sin localStorage para publicaciones ni medios.
+
+Servidor:
+- NodeContent comparte la misma SQLite privada, autorización y outbox DV.
+- livingBookingHandler admite content.* en la ruta existente.
+- El host necesita uploadMedia: el adaptador existente envía MIME y archivos al proveedor configurado. Confirmar que el proveedor admite MP4 y la carga del servidor; el endpoint PHP del proveedor no forma parte de este repositorio.
+- FFmpeg y FFprobe deben estar instalados o indicar rutas absolutas mediante UTOPY_FFMPEG y UTOPY_FFPROBE. También puede usarse el procesador propio del host mediante prepareMedia.
+- Se conserva H.264/AAC compatible, se generan portadas WebP y se retiran metadatos. La importación de material ya optimizado no recodifica los archivos.
+- Los medios se transfieren en fragmentos firmados, con límite de 48 MB/archivo y SHA-256. El servidor vuelve a comprobar permisos antes de guardar.
+- Publicación y programación exigen consentimiento. Al llegar la fecha se revalida la autoridad. Las stories caducan a las 24 horas.
+- Se reintenta la publicación con publishBookingEvents y cursor persistente del Runtime existente.
+
+Primera importación:
+- El directorio import/bassi de este paquete contiene manifest.json y los 15 archivos originales del ZIP entregado.
+- Copiarlo a una ubicación privada FUERA de public/dist/public_html.
+- UTOPY_CONTENT_IMPORT_DIR debe apuntar a ese directorio privado.
+- Al abrir Gestionar → Contenido, usar “Importar paquete preparado”. Solo la identidad autorizada del nodo cuyo slug coincide con el manifiesto puede importarlo.
+- Se crean cinco borradores sin serviceId. Los ID y checksum impiden duplicados. La selección del servicio existente se confirma en el editor antes de guardar/publicar.
+- No se instaló una identidad ni un manifiesto de Bassi ficticio. La importación al servidor real requiere su nodo verificado y almacenamiento activo.
+
+Productos y reservas externas:
+- El host puede entregar su catálogo actual mediante resolveMediaReferences(nodeId).
+- Cada referencia debe tener nodeId, id, type (product/reservation), name, verified:true y published:true. Solo se aceptan referencias actuales del mismo nodo. Los servicios se obtienen automáticamente del catálogo de reservas existente.
+- Si ese catálogo externo no está conectado, no se ofrecen vinculaciones inventadas.
+
+Verificación:
+node --experimental-sqlite tests/verify-node-content.mjs
+node --experimental-sqlite tests/verify-node-content-http.mjs
+pnpm run build
+
+Además se verificaron los cinco contratos obligatorios del repositorio, las suites de reservas/Bassi/MT y los cinco videos reales con FFmpeg. El modal pasó pruebas en Chrome móvil emulado: reproducción única, sonido, gestos, enlace al servicio y restauración exacta de scroll.
+No se realizaron reservas ni publicaciones en producción. Android físico y el almacenamiento remoto real requieren validación en el servidor desplegado.

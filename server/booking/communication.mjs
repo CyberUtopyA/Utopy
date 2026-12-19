@@ -1,5 +1,5 @@
 import {randomBytes,createCipheriv,createDecipheriv,createHash,randomUUID} from 'node:crypto';
-import {COMMUNICATION_SCHEMA,COMMUNICATION_CHANNELS,communicationChannel} from '../../src/communication/contracts.mjs';
+import {COMMUNICATION_SCHEMA,COMMUNICATION_CHANNELS,communicationChannel,internationalPhone} from '../../src/communication/contracts.mjs';
 const check=(value,code)=>{if(!value)throw Error(code);};
 /** Optional capability on the existing node host/database. No separate identity,
  * message inbox or daemon. Host injects its real credentials and consent verifier. */
@@ -23,6 +23,14 @@ export class NodeCommunication{
  async handleLocked(proof,node,op,input){
   await this.store.access(proof,node,op==='communication.send'?'communication.send':'communication.manage',{nodeId:node,op,...input});
   check(!Object.keys(input).some(k=>/token|password|secret|credential/i.test(k)),'SERVER_CREDENTIALS_ONLY');
+  if(op==='communication.phone.get'||op==='communication.phone.save'){
+   this.db.exec('CREATE TABLE IF NOT EXISTS communication_phone_settings(node_id TEXT PRIMARY KEY,version INTEGER,secret TEXT)');
+   const row=this.db.prepare('SELECT * FROM communication_phone_settings WHERE node_id=?').get(node);
+   if(op==='communication.phone.get')return row?{attrs:this.open(node,'phone',row.secret),meta:{version:row.version}}:null;
+   check(input.consent===true,'CONSENT_REQUIRED');check(input.version===(row?.version||0),'VERSION_CONFLICT');check(typeof input.enabled==='boolean','INVALID_PHONE');
+   const attrs={nodeId:node,phone:input.enabled?internationalPhone(input.phone):row?this.open(node,'phone',row.secret).phone:'',enabled:input.enabled,providerVerified:false,automatedCalls:false,consent:true},version=(row?.version||0)+1;
+   this.db.prepare('INSERT INTO communication_phone_settings VALUES(?,?,?) ON CONFLICT(node_id) DO UPDATE SET version=excluded.version,secret=excluded.secret').run(node,version,this.seal(node,'phone',attrs));this.audit(node,'phone','settings.updated');return {attrs,meta:{version}};
+  }
   if(op==='communication.status')return this.snapshot(node);
   communicationChannel(input.channel);const channel=input.channel,adapter=this.host.adapters?.[channel];check(adapter,'CHANNEL_NOT_INSTALLED');
   if(op==='communication.send')return this.enqueue(node,input);
@@ -36,22 +44,45 @@ export class NodeCommunication{
    const account=await adapter.health(credentials);check(typeof account.id==='string'&&account.id,'INVALID_PROVIDER_IDENTITY');
    this.store.transaction(()=>{const current=this.row(node,channel);check((current?.revision||0)===(prior?.revision||0),'VERSION_CONFLICT');const owner=this.db.prepare('SELECT node_id FROM communication_accounts WHERE channel=? AND external_id=?').get(channel,account.id);check(!owner||owner.node_id===node,'CHANNEL_OWNED_BY_ANOTHER_NODE');this.db.prepare('INSERT OR IGNORE INTO communication_accounts VALUES(?,?,?)').run(channel,account.id,node);});
    const secret={...credentials,webhookSecret:randomBytes(32).toString('hex')};
-   await adapter.connect(secret,this.host.webhookUrl?.(node,channel));
+   await adapter.connect(secret,this.host.webhookUrl?.(node,channel,account.id));
    this.store.transaction(()=>{check((this.row(node,channel)?.revision||0)===(prior?.revision||0),'VERSION_CONFLICT');this.db.prepare('INSERT INTO communication_connections VALUES(?,?,?,?,?,?) ON CONFLICT(node_id,channel) DO UPDATE SET revision=excluded.revision,status=excluded.status,account=excluded.account,secret=excluded.secret').run(node,channel,(prior?.revision||0)+1,'connected',JSON.stringify(account),this.seal(node,channel,secret));});
   }else{
    check(prior?.secret,'CHANNEL_NOT_CONNECTED');const secret=this.open(node,channel,prior.secret);
    if(op==='communication.disconnect'){await adapter.disconnect(secret);this.db.prepare('UPDATE communication_connections SET status=?,secret=NULL,revision=revision+1 WHERE node_id=? AND channel=? AND revision=?').run('disconnected',node,channel,prior.revision);this.db.prepare("UPDATE communication_outbox SET state='cancelled' WHERE node_id=? AND channel=? AND state='pending'").run(node,channel);}
-   else{try{const account=await adapter.health(secret);this.db.prepare('UPDATE communication_connections SET account=?,status=?,revision=revision+1 WHERE node_id=? AND channel=? AND revision=?').run(JSON.stringify(account),'connected',node,channel,prior.revision);}catch{this.db.prepare('UPDATE communication_connections SET status=?,revision=revision+1 WHERE node_id=? AND channel=? AND revision=?').run('attention',node,channel,prior.revision);throw Error('CHANNEL_REQUIRES_ATTENTION');}}
+   else{try{const account=await adapter.health(secret);check(account.id===JSON.parse(prior.account).id,'PROVIDER_IDENTITY_CHANGED');this.db.prepare('UPDATE communication_connections SET account=?,status=?,revision=revision+1 WHERE node_id=? AND channel=? AND revision=?').run(JSON.stringify(account),'connected',node,channel,prior.revision);}catch{this.db.prepare('UPDATE communication_connections SET status=?,revision=revision+1 WHERE node_id=? AND channel=? AND revision=?').run('attention',node,channel,prior.revision);throw Error('CHANNEL_REQUIRES_ATTENTION');}}
   }return this.snapshot(node);
  }
  async receive(node,channel,headers,body){
   const connection=this.row(node,channel);check(connection?.status==='connected'&&connection.secret,'CHANNEL_NOT_CONNECTED');const adapter=this.host.adapters[channel],event=adapter.verifyWebhook(this.open(node,channel,connection.secret),headers,body);if(!event)return {accepted:true,ignored:true};
-  const inserted=this.db.prepare('INSERT OR IGNORE INTO communication_events VALUES(?,?,?,?,?)').run(node,channel,event.externalEventId,this.seal(node,channel,event),'awaiting_link');if(!inserted.changes)return {accepted:true,duplicate:true};
-  if(/^\/stop(?:@\w+)?(?:\s|$)/i.test(event.text.trim()))this.db.prepare('UPDATE communication_consents SET active=0 WHERE node_id=? AND channel=? AND recipient=?').run(node,channel,event.externalConversationId);
+  if(!this.persistInbound(node,channel,event))return {accepted:true,duplicate:true};
   // A provider chat ID is not a UTOPY person. Only the host's verified linking
   // bridge may project into an existing authorized conversation.
   if(typeof this.host.projectInbound==='function'){try{const projection=await this.host.projectInbound({nodeId:node,event,requestKey:`${node}:${channel}:${event.externalEventId}`});if(projection?.verified===true&&projection.threadId)this.db.prepare("UPDATE communication_events SET state='projected' WHERE node_id=? AND channel=? AND event_id=?").run(node,channel,event.externalEventId);}catch{/* durable awaiting_link, never fake successful projection */}}
-  this.audit(node,channel,'inbound.accepted');return {accepted:true};
+  return {accepted:true};
+ }
+ persistInbound(node,channel,event){
+  const inserted=this.db.prepare('INSERT OR IGNORE INTO communication_events VALUES(?,?,?,?,?)').run(node,channel,event.externalEventId,this.seal(node,channel,event),event.type==='receipt'?'recorded':'awaiting_link');if(!inserted.changes)return false;
+  if(event.direction==='inbound'&&/^\/stop(?:@\w+)?(?:\s|$)/i.test(event.text.trim()))this.db.prepare('UPDATE communication_consents SET active=0 WHERE node_id=? AND channel=? AND recipient=?').run(node,channel,event.externalConversationId);
+  this.audit(node,channel,'inbound.accepted');return true;
+ }
+ receiveMeta(events){
+  // Called only after global raw-body signature verification. Persist the batch
+  // atomically before ACK; the existing worker projects it into verified threads.
+  return this.store.transaction(()=>{let received=0,duplicates=0,ignored=0;for(const {channel,externalAccountId,event} of events){
+   check(['whatsapp','instagram','messenger'].includes(channel),'INVALID_CHANNEL');
+   const account=this.db.prepare('SELECT node_id FROM communication_accounts WHERE channel=? AND external_id=?').get(channel,externalAccountId);
+   const connection=account?this.row(account.node_id,channel):null;
+   if(!connection?.secret||connection.status!=='connected'||JSON.parse(connection.account).id!==externalAccountId){ignored++;continue;}
+   if(this.persistInbound(account.node_id,channel,event))received++;else duplicates++;
+  }return {accepted:true,received,duplicates,ignored};});
+ }
+ async receiveAccount(channel,externalId,headers,body){
+  communicationChannel(channel);
+  const account=this.db.prepare('SELECT node_id FROM communication_accounts WHERE channel=? AND external_id=?').get(channel,String(externalId));
+  check(account,'CHANNEL_NOT_CONNECTED');
+  const connection=this.row(account.node_id,channel);
+  check(connection?.status==='connected'&&JSON.parse(connection.account).id===String(externalId),'CHANNEL_NOT_CONNECTED');
+  return this.receive(account.node_id,channel,headers,body);
  }
  async recordConsent(node,channel,recipient,evidence){check(typeof this.host.verifyConsent==='function'&&await this.host.verifyConsent({nodeId:node,channel,recipient,evidence})===true,'CONSENT_NOT_VERIFIED');check(typeof evidence?.id==='string'&&evidence.id,'CONSENT_NOT_VERIFIED');this.db.prepare('INSERT INTO communication_consents VALUES(?,?,?,?,?) ON CONFLICT(node_id,channel,recipient) DO UPDATE SET active=excluded.active,source_ref=excluded.source_ref').run(node,channel,recipient,evidence.accepted===true?1:0,evidence.id);}
  async projectPending(limit=25){

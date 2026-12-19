@@ -1,0 +1,70 @@
+﻿UTOPY · ACTUALIZACIÓN WEB PARA CPANEL · LUA + BASSI + MS MARKET
+
+1. Hacé una copia de la web actual.
+2. Subí el ZIP WEB al directorio donde ya está el index.html de MS Market.
+3. Extraelo y reemplazá solamente los archivos incluidos. index.html y assets/
+   deben quedar juntos. No crees otra instalación para LUA ni Bassi.
+4. Conservá .htaccess, API, lua-node.json, bassi-node.json, bootstrap de nodos,
+   bases, claves y medios anteriores. No borres assets antiguos durante la actualización.
+5. Abrí /bassi, /lua y /market. Recargá con Ctrl+F5 para recibir el nuevo build.
+
+INCLUIDO
+- Los cinco MP4 reales del ZIP de Bassi, verificados por SHA-256, sus cinco
+  portadas WebP y cinco miniaturas. No se descargan los MP4 al mostrar tarjetas.
+- Inspiración con estética azul noche/dorado, visor vertical, sonido opcional,
+  reproducción única, controles accesibles, gestos y regreso al mismo lugar.
+- Colores explícitos para avisos, botones, controles deshabilitados y formularios.
+  Se conserva la paleta clara de LUA y la pública oscura de Bassi.
+- Gestión de horarios desde una agenda vacía: añadir profesional, días y bloques.
+- Ruleta compartida: mínimo un premio y posibilidad de retirar los adicionales.
+  Después de reservar aparece la inscripción voluntaria a sorteos abiertos.
+
+MEDIOS Y SERVIDOR
+El sitio sin servidor multimedia puede mostrar el paquete público autorizado
+incluido. Si el servidor del nodo responde, su biblioteca es la autoridad,
+incluso cuando esté vacía: no se restauran publicaciones eliminadas.
+
+Para gestionar esos cinco videos en el servidor real:
+- El ZIP IMPORTACIÓN PRIVADA contiene el paquete original; NO extraerlo en
+  public_html. Ponerlo en una carpeta privada fuera de la raíz web.
+- Con el servidor de nodos ya configurado, apuntar UTOPY_CONTENT_IMPORT_DIR a
+  esa carpeta. El proveedor real de almacenamiento multimedia debe estar activo.
+- La identidad administradora del nodo verificado cuyo slug es bassi entra en
+  Gestionar → Multimedia → Importar paquete preparado.
+- Se crean cinco borradores idempotentes. Revisar y publicar con autorización.
+  Se pueden vincular a servicios existentes; no se inventan precios ni reservas.
+
+El ZIP WEB actualiza el frontend. No instala un servidor Node, proveedor de medios,
+base de datos ni autenticación telefónica productiva. Conserva los endpoints
+existentes. La gestión online y los sorteos requieren desplegar el backend
+actualizado y sus permisos; un ZIP estático no puede sustituirlo.
+
+El acceso con celular y contraseña en /prueba-gestion es exclusivamente local,
+separado de producción, y esa ruta no se incluye en el build publicado.
+No exponer el servidor de prueba a Internet. No copiar su SQLite a public_html.
+
+PRUEBA LOCAL CON LOS NÚMEROS INDICADOS (desde la raíz del proyecto, CMD)
+node --experimental-sqlite scripts/start-node-trial.mjs --lua-phone=+595991000001 --bassi-phone=+595991000002
+
+Si está abierto, detener ese comando y volver a iniciarlo; conserva contraseñas,
+horarios y campañas existentes e incorpora los videos en la biblioteca de prueba
+una sola vez. Las contraseñas iniciales solo se imprimen al crear las cuentas.
+Abrir http://127.0.0.1:5180/prueba-gestion en la misma computadora.
+
+VALIDADO
+Build de producción; cinco contratos obligatorios; pruebas de medios, servidor
+HTTP, permisos, aislamiento de nodos, sorteos y reservas. Chrome con móvil
+emulado 360/390 px y escritorio, sistema claro/oscuro, MP4 decodificado, un solo
+video montado, sin descarga previa de los cinco MP4 y sin desbordamiento horizontal.
+Contraste calculado >=4,5:1 para controles y formularios comprobados en ambos nodos.
+No se hicieron operaciones ni publicaciones de prueba en producción.
+Pendiente: validar Android físico y los proveedores/credenciales del hosting real.
+
+ACTUALIZACIÓN DE INGRESO
+/bassi/panel y /lua/panel ya presentan el formulario final de celular y
+contraseña, sin pasar por Crear identidad. Las rutas locales mantienen esa URL.
+El backend actualizado incluye recuperación cifrada, registro de dispositivo y
+cambio de contraseña. El alta es automática desde Conectar mi nodo: no requiere
+archivos ni configuración por negocio. Instalar una sola vez según
+INSTALAR-ACCESO-CPANEL.txt y verificar el recorrido en HTTPS.
+Las cuentas locales de simulación no se trasladan al hosting.

@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {LivingBookingStore} from '../server/booking/store.mjs';
+import {NodeRaffles} from '../server/booking/raffles.mjs';
+const store=new LivingBookingStore(':memory:',{authorize:async({proof,nodeId,action})=>proof.nodeId===nodeId&&(action==='booking.self'||proof.manager)?{verified:true,actorId:proof.actorId,nodeId,allowedActions:[action]}:null});
+const raffle=new NodeRaffles(store),node='node:simulation:one',owner={actorId:'actor:owner',nodeId:node,manager:true},client={actorId:'actor:client',nodeId:node},other={actorId:'actor:other',nodeId:node};
+const config={title:'Sorteo de prueba',terms:'Prueba gratuita sin premio real.',capacity:1,spinLimit:1,closesAt:new Date(Date.now()+86400000).toISOString(),prizes:[{label:'Premio simulado A',quantity:1,weight:1,color:'#e5c4c1'},{label:'Premio simulado B',quantity:1,weight:1,color:'#e7d4a7'}],consent:true};
+try{
+ await assert.rejects(()=>raffle.handle(owner,node,'raffle.create',{...config,prizes:[]}),/INVALID_PRIZES/);
+ const single=await raffle.handle(owner,node,'raffle.create',{...config,prizes:[config.prizes[0]]});
+ assert.equal(single.prizes.length,1);
+ await raffle.handle(owner,node,'raffle.status',{id:single.id,status:'open',consent:true});
+ await raffle.handle(client,node,'raffle.enroll',{id:single.id,consent:true});
+ assert.equal((await raffle.handle(client,node,'raffle.spin',{id:single.id,requestKey:'single-prize',consent:true})).label,config.prizes[0].label);
+ await assert.rejects(()=>raffle.handle(other,node,'raffle.spin',{id:single.id,requestKey:'not-enrolled',consent:true}),/ENROLL_FIRST/);
+ await raffle.handle(owner,node,'raffle.status',{id:single.id,status:'closed',consent:true});
+ const c=await raffle.handle(owner,node,'raffle.create',config);
+ assert.equal((await raffle.handle(null,node,'raffle.public',{})).some(r=>r.id===c.id),false);
+ await assert.rejects(()=>raffle.handle(client,node,'raffle.create',config),/FORBIDDEN/);
+ await assert.rejects(()=>raffle.handle(owner,'node:simulation:two','raffle.status',{id:c.id,status:'open',consent:true}),/FORBIDDEN/);
+ await raffle.handle(owner,node,'raffle.status',{id:c.id,status:'open',consent:true});
+ assert.equal((await raffle.handle(null,node,'raffle.public',{})).filter(r=>r.status==='open').length,1);
+ await assert.rejects(()=>raffle.handle(client,node,'raffle.enroll',{id:c.id,consent:false}),/CONSENT_REQUIRED/);
+ await Promise.all([raffle.handle(client,node,'raffle.enroll',{id:c.id,consent:true}),raffle.handle(client,node,'raffle.enroll',{id:c.id,consent:true})]);
+ await assert.rejects(()=>raffle.handle(other,node,'raffle.enroll',{id:c.id,consent:true}),/RAFFLE_FULL/);
+ const [a,b]=await Promise.all([raffle.handle(client,node,'raffle.spin',{id:c.id,requestKey:'same-request',consent:true}),raffle.handle(client,node,'raffle.spin',{id:c.id,requestKey:'same-request',consent:true})]);assert.equal(a.id,b.id);
+ await assert.rejects(()=>raffle.handle(client,node,'raffle.spin',{id:c.id,requestKey:'another',consent:true}),/SPIN_LIMIT/);
+ assert.equal((await raffle.handle(client,node,'raffle.mine',{id:c.id})).results.length,1);
+ assert.equal((await raffle.handle(other,node,'raffle.mine',{id:c.id})).results.length,0);
+ await raffle.handle(owner,node,'raffle.status',{id:c.id,status:'closed',consent:true});
+ await assert.rejects(()=>raffle.handle(other,node,'raffle.enroll',{id:c.id,consent:true}),/RAFFLE_CLOSED/);
+ assert.equal(raffle.read(node,c.id).prizes.reduce((n,p)=>n+p.quantity,0),1);
+ console.log('PASS: draft privacy, node/role isolation, consent, enrollment capacity, duplicate enrollment, idempotent spins, spin limits, stock and private results. Simulation only; no real prizes.');
+}finally{store.close();}

@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {createIdentity,signEnvelope,createEnvelope,AuthorityRegistry} from 'utopy';
+import {LivingBookingStore} from '../server/booking/store.mjs';
+import {livingBookingHandler} from '../server/booking/http.mjs';
+import {runtimeBookingAuthorizer} from '../server/booking/runtime-adapter.mjs';
+import {NodeContent} from '../server/booking/node-content.mjs';
+import {createHash} from 'node:crypto';
+const owner=await createIdentity({actorId:'actor:simulation:owner'}),other=await createIdentity({actorId:'actor:simulation:other'}),authorities=new AuthorityRegistry();
+for(const actor of [owner,other])authorities.trust(actor.actorId,actor.keyId,actor.publicKeyJwk);
+let allowed=true;
+const store=new LivingBookingStore(':memory:',{authorize:runtimeBookingAuthorizer({runtime:{authorities},authorizeNode:({actorId,nodeId,action})=>allowed&&actorId===owner.actorId&&nodeId==='node:simulation'&&action==='booking.configure'})});
+const content=new NodeContent(store,{uploadMedia:async()=>({confirmed:true,url:'https://media.example.test/simulation.webp'})}),server=createServer(livingBookingHandler(store,{content}));server.listen(0,'127.0.0.1');await once(server,'listening');const endpoint=`http://127.0.0.1:${server.address().port}`;
+const sign=async(actor,payload)=>signEnvelope(await createEnvelope({id:`simulation:${crypto.randomUUID()}`,kind:'booking.request',sourceActorId:actor.actorId,authority:actor.actorId,targetNodeId:payload.nodeId,expiresAt:new Date(Date.now()+60000).toISOString(),scopes:['private'],payload}),actor);
+const send=async body=>{const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return {status:r.status,...await r.json()};};
+try{const query={nodeId:'node:simulation',op:'content.list'};assert.equal((await send({nodeId:query.nodeId,op:'content.feed'})).status,200);assert.equal((await send(query)).error,'PROOF_REQUEST_MISMATCH');assert.equal((await send({...query,proof:await sign(other,query)})).status,403);assert.equal((await send({...query,proof:await sign(owner,query)})).status,200);const bytes=Buffer.alloc(384*1024,7),begin={nodeId:query.nodeId,op:'content.begin',mime:'image/webp',size:bytes.length,checksum:createHash('sha256').update(bytes).digest('hex')};const started=await send({...begin,proof:await sign(owner,begin)});assert.equal(started.status,200);const chunk={nodeId:query.nodeId,op:'content.chunk',uploadId:started.result.uploadId,position:0,base64:bytes.toString('base64')};assert.equal((await send({...chunk,proof:await sign(owner,chunk)})).status,200);const proof=await sign(owner,query);assert.equal((await send({...query,nodeId:'node:other',proof})).error,'PROOF_REQUEST_MISMATCH');assert.equal((await send({...query,op:'content.delete',id:'post:one',proof})).error,'PROOF_REQUEST_MISMATCH');allowed=false;assert.equal((await send({...query,proof})).status,403);allowed=true;authorities.revoke(owner.actorId,owner.keyId);assert.equal((await send({...query,proof})).status,403);console.log('PASS: content API on real localhost HTTP, ES256 signatures, current mandate, exact request binding, cross-node rejection, revoked device and private/public separation. Isolated simulation, no live writes.');}finally{server.closeAllConnections();await new Promise(r=>server.close(r));store.close();}

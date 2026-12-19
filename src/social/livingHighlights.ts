@@ -80,7 +80,7 @@ export function projectLivingHighlights(allLive: any[], options: { nodes?: Livin
       const kind = collection ? "collection" : signal ? "opportunity" : product ? "catalog" : /availability|profile|unit|rental|machine/.test(dv.kind) ? "availability" : outcome ? "outcome" : "capability";
       const highlightId = `highlight:${node.id}:${kind}:${fingerprint(items.map((item) => [item.id, semantic(item)]).sort((x, y) => String(x[0]).localeCompare(String(y[0]))))}`;
       if (prefs.hidden.includes(highlightId)) continue;
-      const path = product && items.length === 1 ? p!.publicPath : a.propertyId && /rental|unit/.test(dv.kind) ? `/falcon/skylines/propiedad/${encodeURIComponent(a.propertyId)}` : `/${encodeURIComponent(node.handle)}`;
+      const path = product && items.length === 1 ? p!.publicPath : a.propertyId && /rental|unit/.test(dv.kind) ? `/skylines/propiedad/${encodeURIComponent(a.propertyId)}` : `/${encodeURIComponent(node.handle)}`;
       const modelRef = safeHighlightMedia(a.ar?.modelUrl || dv.meta?.ar?.modelUrl || a.modelUrl || a.glbUrl);
       const video = safeHighlightMedia(a.videoUrl); const mediaRef = outcome ? safeHighlightMedia(a.highlight?.mediaRef) : video || safeHighlightMedia(p?.image || a.image || a.imagen || a.cover);
       const actionRefs: HighlightAction[] = [{ kind: "open", label: collection ? "Ver colección" : product ? "Ver" : a.propertyId ? "Ver espacio" : "Ver perfil", path }];

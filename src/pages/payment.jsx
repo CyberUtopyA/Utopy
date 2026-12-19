@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import styled from "styled-components";
 import { useLocation, useNavigate } from "react-router-dom";
 import Sidebar from "../components/sidebar";
-import { formatRentalMoney, normalizeCurrency } from "../utils/rentalProperty";
+import { buildRentalContractDraft, formatRentalMoney, normalizeCurrency } from "../utils/rentalProperty";
 import { mtLiveSnapshot } from "../mt/mt.liveStore";
 
 const Container = styled.div`
@@ -51,6 +51,7 @@ async function sendDirectEmail({ to, subject, body }) {
   if (!to) return;
   try {
     const res = await fetch("https://formsubmit.co/ajax/oficial@falconventas.com", {
+      signal:AbortSignal.timeout(12000),
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -97,7 +98,9 @@ function Payment() {
   } = state;
 
   const [amountNumber, setAmountNumber] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState('');
+  const isFour=propertyId==='renta-001'&&String(roomId)==='4';
+  const withoutContract=isFour&&state.withoutContract===true;
   const currency = normalizeCurrency(rawCurrency);
 
   // ✅ Garantía por defecto (siempre 500.000 como pediste)
@@ -141,8 +144,10 @@ function Payment() {
       null
     );
   }, [meta?.ownerId, state?.owner, ownerRaw?.id]);
-  const hasLegacyBankTransfer =
-    currency === "PYG" && ownerIdResolved === "6c44e912-c220-4f51-91dd-b317d639fc58";
+  const bank = mtLiveSnapshot().find(item=>item.kind==="skylines.owner.profile" &&
+    item.id===ownerIdResolved && item.meta?.scopes?.includes("participants"))?.attrs?.bankTransfer;
+  const hasLegacyBankTransfer = !isFour && currency==="PYG" && bank?.currency===currency &&
+    [bank.holder,bank.bank,bank.account].every(value=>typeof value==="string"&&value.trim());
 
   // ✅ pendingContract completo para utils/contrato.ts nuevo
   const savePendingContractDraft = (amount) => {
@@ -154,6 +159,7 @@ function Payment() {
     const inmuebleDesc = description?.trim() || "";
 
     const draft = {
+      withoutContract,
       ownerRaw: ownerRaw || null,
       ownerRawUrl: null,
       meta: { ...(meta || {}), ownerId: ownerIdResolved, propertyId, unitId: meta?.unitId || roomId },
@@ -177,9 +183,7 @@ function Payment() {
       contrato: {
         inicio: startDate,
         fin: endDate,       // ✅ fin real
-        plazoMeses: 6,      // ✅ 6 meses
         moneda: currency,
-        canon: amount,
         diaVencimiento: "",
 
         // ✅ Garantía real para que contrato.ts la imprima
@@ -190,7 +194,7 @@ function Payment() {
         lecturaMedidores: "",
         inventario: "",
         clausulasAdicionales: "",
-        ...(state?.contractDefaults||{}),
+        ...(state?.contractDefaults||{}),plazoMeses:state.months||6,canon:amount,
       },
 
       // ✅ PAGARÉ opcional (lo consume tu contrato.ts actualizado)
@@ -215,7 +219,7 @@ function Payment() {
         alert("Este medio de pago solo está habilitado para PYG. La moneda contractual no fue modificada.");
         return;
       }
-      setLoading(true);
+      setLoading("pagopar");
 
       const monto = Math.max(1000, Math.round(amountNumber || 0));
       if (!monto) {
@@ -229,6 +233,7 @@ function Payment() {
       const buyerEmail = isEmail(userEmail) ? userEmail : "comprador@dummy.local";
 
       const resp = await fetch(WORKER_NEW_ORDER, {
+        signal:AbortSignal.timeout(20000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -280,16 +285,16 @@ function Payment() {
       window.location.href = checkout_url || `https://www.pagopar.com/pagos/${hash}`;
     } catch (e) {
       console.error(e);
-      alert("No se pudo iniciar el pago con Pagopar.");
+      alert("No se pudo confirmar el pedido. Verificá su estado antes de volver a pagar.");
     } finally {
-      setLoading(false);
+      setLoading("");
     }
   };
 
   // 2) Transferencia
   const handleBankTransferConfirm = async () => {
     try {
-      setLoading(true);
+      setLoading("transfer");
 
       const monto = Math.max(1000, Math.round(amountNumber || 0));
       if (!monto) {
@@ -369,57 +374,28 @@ Acción: verificar la transferencia y archivar comprobantes.
       console.error(e);
       alert("No se pudo registrar la transferencia.");
     } finally {
-      setLoading(false);
+      setLoading("");
     }
   };
 
   const openEditableContract = async () => {
     try {
-      setLoading(true);
+      setLoading("contract");
       let registry = {};
       try { registry = JSON.parse(localStorage.getItem("skylines.owner.registry") || "{}"); } catch {}
       const liveOwner = mtLiveSnapshot().find((item) => item?.kind === "skylines.owner.profile" && String(item?.id) === String(ownerIdResolved));
-      const selectedOwner =
-        ownerRaw ||
-        liveOwner?.attrs || registry?.[ownerIdResolved] ||
-        {};
-      localStorage.setItem("contratoDraft", JSON.stringify({
-        parteActual: "arrendador",
-        arrendador: {
-          nombreCompleto: selectedOwner?.nombreCompleto || "",
-          documento: selectedOwner?.documento || "",
-          domicilio: selectedOwner?.domicilio || "",
-          telefono: selectedOwner?.telefono || "",
-          email: selectedOwner?.email || "",
-        },
-        arrendatario: { nombreCompleto: "", documento: "", domicilio: "", telefono: "", email: "" },
-        inmueble: {
-          direccion: address?.trim() || "",
-          ciudad: city?.trim() || "",
-          tipo: "apartamento",
-          numeroUnidad: String(roomId || ""),
-          descripcion: description?.trim() || "",
-        },
-        contrato: {
-          canon: String(amountNumber || ""),
-          moneda: currency,
-          deposito: "",
-          diaVencimiento: "",
-          plazoMeses: "",
-          inicio: "",
-          incluyeServicios: "",
-          politicaMascotas: "",
-          lecturaMedidores: "",
-          inventario: "",
-          clausulasAdicionales: "",
-        },
-      }));
+      const selectedOwner = { ...registry?.[ownerIdResolved], ...liveOwner?.attrs, ...ownerRaw };
+      const draft=buildRentalContractDraft({property:{id:propertyId,address,city},room:{id:meta?.unitId,number:roomId,price:amountNumber,currency,description,contractDefaults:state.contractDefaults},owner:selectedOwner});
+      Object.assign(draft.arrendatario,{nombreCompleto:userName||"",documento:userCI||"",domicilio:userAddress||"",email:userEmail||"",telefono:userPhone||""});
+      Object.assign(draft.contrato,{inicio:startDate,fin:endDate,plazoMeses:String(state.months||6),canon:String(amountNumber)});
+      if(meta?.unitId)draft.rental={contractId:'rental.contract:'+crypto.randomUUID(),propertyId,unitId:meta.unitId,ownerId:ownerIdResolved,landlordActorId:meta.landlordActorId,expectedRevision:meta.expectedRevision};
+      localStorage.setItem("contratoDraft",JSON.stringify(draft));
       navigate("/contrato");
     } catch (error) {
       console.error("No se pudo preparar el contrato:", error);
       alert("No se pudo cargar al propietario para preparar el contrato.");
     } finally {
-      setLoading(false);
+      setLoading("");
     }
   };
 
@@ -435,7 +411,8 @@ Acción: verificar la transferencia y archivar comprobantes.
           Monto: <strong>{formatRentalMoney(amountNumber, currency)}</strong>
         </p>
 
-        {/* ✅ pagaré opcional */}
+        {isFour&&<p>{withoutContract?'Sin contrato · alquiler mensual':'Con contrato · 6 meses o más'}</p>}
+        {!withoutContract&&<>
         <Box>
           <h4 style={{ margin: 0 }}>📌 Documento</h4>
           <Row>
@@ -444,12 +421,12 @@ Acción: verificar la transferencia y archivar comprobantes.
                 type="checkbox"
                 checked={enablePagare}
                 onChange={(e) => setEnablePagare(e.target.checked)}
-                disabled={loading}
+                disabled={!!loading}
               />
               Agregar pagaré (opcional)
             </Label>
             <span style={{ fontSize: 12, opacity: 0.85 }}>
-              Depósito libre para completar
+              {GUARANTEE_DEFAULT?`Garantía: ${formatRentalMoney(GUARANTEE_DEFAULT,currency)}`:"Depósito a completar"}
             </span>
           </Row>
           <p style={{ marginTop: 10, fontSize: 12, opacity: 0.85 }}>
@@ -457,29 +434,28 @@ Acción: verificar la transferencia y archivar comprobantes.
           </p>
         </Box>
 
-        <Button onClick={openEditableContract} disabled={loading}>
-          Preparar contrato
-        </Button>
+        <Button onClick={openEditableContract} disabled={!!loading}>
+          Preparar y firmar contrato
+        </Button></>}
 
-        {currency === "PYG" ? <Button onClick={startPagopar} disabled={loading}>
-          {loading ? "Creando pedido..." : "💳 Pagar"}
+        {currency === "PYG" ? <Button onClick={startPagopar} disabled={!!loading}>
+          {loading==="pagopar" ? "Creando pedido..." : "💳 Pagar"}
         </Button> : null}
 
         {hasLegacyBankTransfer ? <Box>
           <h4>🧾 Datos para transferencia</h4>
-          <p><strong>Alias:</strong> 7636446</p>
-          <p><strong>Titular:</strong> Mateo Valentin Falcon Villalba</p>
-          <p><strong>CI:</strong> 7636446</p>
-          <p><strong>Banco:</strong> Ueno Bank</p>
-          <p><strong>N° de cuenta:</strong> 6192012392</p>
-          <p><strong>Moneda:</strong> Guaraníes (Gs)</p>
+          {bank.alias&&<p><strong>Alias:</strong> {bank.alias}</p>}
+          <p><strong>Titular:</strong> {bank.holder}</p>
+          <p><strong>Banco:</strong> {bank.bank}</p>
+          <p><strong>N° de cuenta:</strong> {bank.account}</p>
+          <p><strong>Moneda:</strong> {currency}</p>
 
-          <Button style={{ marginTop: 12 }} onClick={handleBankTransferConfirm} disabled={loading}>
-            {loading ? "Registrando..." : "✅ Ya hice la transferencia"}
+          <Button style={{ marginTop: 12 }} onClick={handleBankTransferConfirm} disabled={!!loading}>
+            {loading==="transfer" ? "Registrando..." : "✅ Ya hice la transferencia"}
           </Button>
         </Box> : null}
 
-        <Button style={{ background: "#333", marginTop: 16 }} onClick={() => navigate(-1)} disabled={loading}>
+        <Button style={{ background: "#333", marginTop: 16 }} onClick={() => navigate(-1)} disabled={!!loading}>
           Volver
         </Button>
       </Card>

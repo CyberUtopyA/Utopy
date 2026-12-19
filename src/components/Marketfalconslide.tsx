@@ -10,11 +10,11 @@ function isFalconPath(pathname: string) {
 function readLastFalconRoute() {
   try {
     const raw = localStorage.getItem(LAST_FALCON_ROUTE_KEY);
-    if (!raw) return "/falcon/store";
-    if (!raw.startsWith("/falcon")) return "/falcon/store";
+    if (!raw) return "/market";
+    if (!raw.startsWith("/falcon")) return "/market";
     return raw;
   } catch {
-    return "/falcon/store";
+    return "/market";
   }
 }
 

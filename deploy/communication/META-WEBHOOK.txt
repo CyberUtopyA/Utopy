@@ -1,0 +1,77 @@
+﻿META · WEBHOOK UNIVERSAL DE COMUNICACIÓN VIVA
+
+Ruta única: /api/communication/v1/webhooks/meta
+Se monta en el mismo server/booking/run.mjs. No hay rutas por negocio.
+
+CONFIGURAR EN EL SERVIDOR (sin prefijo VITE_)
+META_WEBHOOK_VERIFY_TOKEN: cadena aleatoria privada, igual al Verify Token del
+panel de Meta. GET valida hub.mode=subscribe, token y challenge; devuelve 200
+text/plain con el challenge. Token incorrecto devuelve 403.
+META_APP_SECRET: App Secret de la aplicación global Meta. POST compara
+X-Hub-Signature-256 con HMAC-SHA256 sobre los bytes recibidos, antes del JSON.
+UTOPY_COMMUNICATION_PUBLIC_ORIGIN: origen HTTPS real del backend compartido.
+
+Se mantienen la configuración existente UTOPY_BOOKING_HOST_MODULE,
+UTOPY_BOOKING_DB y communication.encryptionKey (32 bytes, privada y estable).
+El host debe proporcionar communication y sus adaptadores/cuentas verificadas,
+credentialsFor, authorizeNode y projectInbound. Estas tres variables Meta por sí
+solas NO conectan una cuenta comercial ni autorizan otra identidad.
+
+DESPLIEGUE
+Actualizar los módulos de comunicación y run.mjs en la aplicación Node privada.
+Reiniciar ese proceso con las variables del servidor. El servidor de producción
+no carga automáticamente un .env del frontend; configurar el entorno del proceso
+o el cargador privado que ya use el hosting.
+El proxy HTTPS debe enviar /api/communication/ al proceso Node existente,
+conservando URL, query string, cuerpo sin transformar y X-Hub-Signature-256.
+La regla debe ejecutarse antes del fallback de la SPA. Un HTTP 200 con index.html
+NO es una verificación correcta. GET puede verificarse antes de conectar cuentas;
+POST devuelve 503 si la infraestructura de comunicación todavía no está lista.
+No añadir un PHP que confirme eventos sin validar firma y persistirlos.
+
+ENRUTAMIENTO Y PERSISTENCIA
+WhatsApp usa metadata.phone_number_id. Messenger usa page/entry.id y comprueba
+recipient.id. Instagram usa el identificador real de la cuenta destinataria.
+Se consultan las cuentas conectadas y verificadas del mismo store. No se elige un
+nodo por nombre ni se crea una cuenta desde un webhook. Cuentas desconocidas o
+desconectadas se ignoran, sin asignación por defecto.
+Los eventos se guardan cifrados con AES-GCM en communication_events; el lote se
+confirma en una transacción antes de responder 200. Reintentos usan los IDs reales
+como claves de idempotencia. Los recibos se registran sin crear mensajes entrantes.
+El worker existente projectPending envía mensajes al puente projectInbound del
+inbox existente. Sin identidad/hilo verificado quedan awaiting_link; no se finge
+que llegaron a una conversación. El host debe implementar ese puente real.
+No hay envíos, respuestas, campañas, suscripciones ni cobros automáticos añadidos.
+
+PRUEBAS LOCALES
+node --experimental-sqlite tests/verify-meta-webhook.mjs
+node --experimental-sqlite tests/verify-communication-viva.mjs
+Prueban GET/POST sobre HTTP real local, firma de bytes originales, alteraciones,
+límites, dos nodos, permisos, duplicados concurrentes, reinicio de SQLite, estados,
+Instagram/Messenger, cifrado y proyección por el puente existente. Las cuentas y
+el proveedor son fixtures; no prueban una conexión comercial real.
+
+VERIFICACIÓN HTTPS DESDE EL HOST PRIVADO
+Con esas variables disponibles en el proceso:
+node scripts/verify-meta-webhook.mjs --url=https://DOMINIO_REAL/api/communication/v1/webhooks/meta
+También puede derivar la URL de UTOPY_COMMUNICATION_PUBLIC_ORIGIN.
+El verificador exige certificado HTTPS válido, sin redirección, challenge exacto,
+rechazo de token erróneo, POST firmado aceptado y firma falsa rechazada.
+El POST válido lleva entry vacío: no publica mensajes ficticios ni envía mensajes.
+El script no imprime tokens ni App Secret; no pasarlos como argumentos públicos.
+Después completar la verificación en Meta y enviar un mensaje real a una cuenta
+conectada para confirmar su llegada al inbox autorizado de su nodo.
+
+ESTADO PÚBLICO COMPROBADO EL 30/11/2026
+Candidato encontrado en la configuración del proyecto:
+https://market.utopy.live/api/communication/v1/webhooks/meta
+GET con token deliberadamente inválido y POST con firma deliberadamente inválida:
+ambos devolvieron HTTP 200, Content-Type text/html y HTML de la SPA.
+Por lo tanto, esa URL NO quedó verificada como webhook; no se declaró conectada.
+Faltan el destino confirmado del backend, su despliegue/proxy y variables privadas.
+No se dispone de acceso de escritura al hosting ni secretos reales en esta sesión.
+
+Referencias oficiales consultadas:
+https://developers.facebook.com/docs/graph-api/webhooks/getting-started/
+https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages
+https://developers.facebook.com/documentation/business-messaging/messenger-platform/webhooks

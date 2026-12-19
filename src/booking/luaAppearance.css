@@ -27,3 +27,8 @@
 .lua-direct>footer{color:#624e3c;background:#fbf8f3}
 @media(max-width:480px){.living-booking[data-preset="lua-editorial-spa"] .lb-hero-copy{padding:24px}.living-booking[data-preset="lua-editorial-spa"] .lb-hero h1{font-size:clamp(32px,9vw,44px)}}
 @media(prefers-reduced-motion:reduce){.living-booking[data-preset="lua-editorial-spa"] *{animation:none!important;transition:none!important}}
+/* Keep light-surface text legible regardless of the public node palette. */
+.living-booking[data-preset="lua-editorial-spa"] .lb-notice{background:#eee2d4;color:#49382a}
+.living-booking[data-preset="lua-editorial-spa"] button:disabled{opacity:1;background:#e7ddd0;color:#695846;border-color:#c8b9a7;box-shadow:none}
+.living-booking[data-preset="lua-editorial-spa"] :is(.nr-panel,.nm-manager) small{color:#685344}
+.nm-dialog .nm-details button:not(:first-child){background:#49334c;color:#fff}

@@ -52,7 +52,7 @@ export default function ConversationView() {
   const lastThreadItem = threadItems[threadItems.length - 1];
   const name = value(profile.name || "Persona");
   const avatar = value(profile?.avatar);
-  const back = () => navigate(returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : from === "mapa" ? "/market/mapa" : from === "falcon" ? "/falcon/store" : "/market");
+  const back = () => navigate(returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : from === "mapa" ? "/market/mapa" : from === "falcon" ? "/market" : "/market");
 
   const sendFirstMessage = async () => {
     const text = draft.trim() || (referenceFiles.length ? "Te comparto estas referencias para el diseño." : "");

@@ -65,3 +65,38 @@
 @media(max-width:650px){.bassi-direct{padding:0}.living-booking[data-preset="bassi-editorial-salon"]{padding:12px 12px 10px;border-radius:0;min-height:100dvh}.living-booking[data-preset="bassi-editorial-salon"] .lb-category-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:10px}.living-booking[data-preset="bassi-editorial-salon"] .lb-category-tiles button{font-size:12px}.living-booking[data-preset="bassi-editorial-salon"] .lb-top .lb-breadcrumb{font-size:12px}.living-booking[data-preset="bassi-editorial-salon"] .lb-hero{min-height:535px}.living-booking[data-preset="bassi-editorial-salon"] .lb-hero .lb-primary{margin-top:145px}.living-booking[data-preset="bassi-editorial-salon"] .lb-service{padding:10px;gap:10px}.living-booking[data-preset="bassi-editorial-salon"] .lb-bottom{margin-bottom:0}}
 @media(max-width:360px){.living-booking[data-preset="bassi-editorial-salon"] .lb-service>img,.living-booking[data-preset="bassi-editorial-salon"] .lb-no-image{width:64px;height:82px}.living-booking[data-preset="bassi-editorial-salon"] .lb-service b{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.living-booking[data-preset="bassi-editorial-salon"] *{transition:none!important;animation:none!important}}
+/* Lock every control to its surface; public dark and management light stay independent. */
+.living-booking[data-preset="bassi-editorial-salon"]{color-scheme:only light;--lb-text:#fff7e9}
+.living-booking[data-preset="bassi-editorial-salon"] :is(button,input,select,textarea){color:#182237;background:#fffaf2;border-color:#b9a68c;accent-color:#795323}
+.living-booking[data-preset="bassi-editorial-salon"] :is(input,textarea)::placeholder{color:#605b54;opacity:1}
+.living-booking[data-preset="bassi-editorial-salon"] .lb-notice{background:#f1e5d2;color:#382e20;border:1px solid #c6ad85}
+.living-booking[data-preset="bassi-editorial-salon"] .lb-node-tools button{background:#232b3b;color:#fff4df;border-color:#867557}
+.living-booking[data-preset="bassi-editorial-salon"] :is(.lb-confirm h1,.lb-confirm-body h1){color:#182237}
+.living-booking[data-preset="bassi-editorial-salon"] .lb-confirm{background:#f7eddf;color:#182237}
+.living-booking[data-preset="bassi-editorial-salon"] .lb-confirm :is(dt,small){color:#5b4932}
+.living-booking[data-preset="bassi-editorial-salon"] .lb-heading button{color:#f0cb83;background:transparent;border:0}
+.living-booking[data-preset="bassi-editorial-salon"] .nm-carousel{--nm-ink:#fff7e9;padding:38px 0 22px;border-top:1px solid #b99b663d;margin-top:30px}
+.living-booking[data-preset="bassi-editorial-salon"] .nm-carousel h2{font:400 clamp(27px,4vw,36px)/1.15 Georgia,serif!important;letter-spacing:-.025em;color:#fff7e9}
+.living-booking[data-preset="bassi-editorial-salon"] .nm-carousel>header{padding:0 4px 22px;align-items:center}
+.living-booking[data-preset="bassi-editorial-salon"] .nm-carousel header>span{color:#e2cfac;opacity:1;max-width:115px;text-align:right;line-height:1.5}
+.living-booking[data-preset="bassi-editorial-salon"] .nm-strip{gap:16px;padding:4px 3px 22px;scrollbar-color:#bba06b #232b3b}
+.living-booking[data-preset="bassi-editorial-salon"] .nm-card{border:1px solid #a58b5755!important;border-radius:18px!important;flex-basis:clamp(180px,24vw,240px);aspect-ratio:3/4;box-shadow:none}
+.living-booking[data-preset="bassi-editorial-salon"] .nm-card>svg{color:#fff7e9;background:#182237d9;border-radius:50%;box-sizing:content-box;padding:10px;filter:none}
+.living-booking[data-preset="bassi-editorial-salon"] .nm-card>span{font-weight:500;font-size:16px;letter-spacing:.01em}
+.living-booking[data-preset="bassi-editorial-salon"] :is(.nr-panel,.nm-manager){color:#382e20;background:#fcf7f0;color-scheme:only light;--lb-text:#382e20}
+.living-booking[data-preset="bassi-editorial-salon"] :is(.nr-panel,.nm-manager) :is(h2,h3,label,legend,summary){color:#382e20}
+.living-booking[data-preset="bassi-editorial-salon"] :is(.nr-panel,.nm-manager) small{color:#62523f}
+.living-booking[data-preset="bassi-editorial-salon"] .nr-panel button{background:#755a32;color:#fff;border-color:#755a32}
+.living-booking.lb-manager[data-preset="bassi-editorial-salon"]{--lb-text:#182237}
+.living-booking.lb-manager[data-preset="bassi-editorial-salon"] .lb-heading button{color:#58432a;background:#fffaf2;border:1px solid #b9a68c}
+.living-booking.lb-manager[data-preset="bassi-editorial-salon"] .lb-categories [aria-pressed=true]{background:#182237;color:#fff7e9;border-color:#182237}
+.living-booking.lb-manager[data-preset="bassi-editorial-salon"] .lb-primary{background:#755a32;color:#fff;border-color:#755a32;box-shadow:none}
+.living-booking.lb-manager[data-preset="bassi-editorial-salon"] .lb-day-pills [aria-pressed=true]{background:#182237;color:#fff7e9}
+.living-booking[data-preset="bassi-editorial-salon"] button:disabled{opacity:1;background:#e4dccf;color:#655c50;border-color:#c7bcab;box-shadow:none;cursor:not-allowed}
+.living-booking[data-preset="bassi-editorial-salon"] .un-node-nav :is(button,a){color:#493b30}
+.living-booking[data-preset="bassi-editorial-salon"] .un-node-nav .un-brand{background:none}
+@media(max-width:600px){.living-booking[data-preset="bassi-editorial-salon"] .nm-card{flex-basis:65vw;max-width:250px}.living-booking[data-preset="bassi-editorial-salon"] .nm-carousel{padding-top:28px;margin-top:20px}.living-booking[data-preset="bassi-editorial-salon"] :is(input,select,textarea){font-size:16px}}
+.living-booking[data-preset="bassi-editorial-salon"] .lb-featured>button{background:#f7eddf;color:#182237}
+.living-booking[data-preset="bassi-editorial-salon"] .un-brand img{object-fit:cover}
+.living-booking[data-preset="bassi-editorial-salon"] .nm-manager{border-color:#ded1be}
+.lb-manager .lb-manager-body>p{color:#68594a}

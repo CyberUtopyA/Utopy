@@ -2,10 +2,15 @@ export const explorerModules=['Comer','Comprar','Vivir','Servicios','Financiar']
 export type ExplorerModule=typeof explorerModules[number];
 const normalize=(value:any)=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 export function explorerModuleMatches(item:any,module:string){
- const content=normalize([item.category,item.raw?.kind,...(item.raw?.traits||[])].join(' '));
+ const attrs=item.raw?.attrs||{};
+ const content=normalize([item.category,explorerCategory(item),item.raw?.kind,attrs.domain,attrs.domains,...(item.raw?.traits||[])].join(' '));
  const food=/comida|gastronom|cafeter|cafe|coffee|bebida|restaurante|pizza|alimento|food|dulce|fruta|verdura|panader|pasteler|postre/.test(content);
- const housing=/alquiler|vivienda|apartamento|inmueble|rental|property/.test(content);
- const service=/servicio|trabajo|instalacion|entrega|delivery|work|service|reparacion|peluquer/.test(content);
+ const housing=item.viewKind==='property'||/alquiler|vivienda|apartamento|inmueble|rental|property/.test(content);
+ const vehicle=/vehicul|automovil|automotor|vehicle|automotive|\bautos?\b|\bmotos?\b|camionet/.test(content);
+ const furniture=/mobiliari|muebles|furniture/.test(content);
+ if(module==='Capital'||module==='Inmuebles y veh\u00edculos') return housing||vehicle||furniture;
+ if(module==='Explorar') return true;
+ const service=item.viewKind==='booking'||item.viewKind==='presentation'||(item.viewKind==='node'&&Boolean(attrs.booking))||/servicio|trabajo|instalacion|entrega|delivery|work|service|reparacion|peluquer|coiffure|estetica|\bspa\b/.test(content);
  return module==='Comer'?food:module==='Vivir'?housing:module==='Servicios'?service:module==='Financiar'?item.financeAvailable===true:module==='Comprar'?!food&&!housing&&!service:false;
 }
 export function explorerCategory(item:any){

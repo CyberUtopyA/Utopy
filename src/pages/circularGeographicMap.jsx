@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import styled from "styled-components";
 import { MapContainer, TileLayer, Marker, Polyline, ZoomControl, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
+import { LocateFixed } from "lucide-react";
 import "leaflet/dist/leaflet.css";
 import { measureDev } from "../utils/devPerformance";
 import { createTileRecoveryHandlers } from "./mapTileRecovery";
@@ -32,17 +33,84 @@ function Tiles({ onUnavailable, retry }) {
   return <TileLayer key={`${retry}:${backup ? "backup" : "main"}`} url={backup ? BACKUP_TILES : TILES} maxZoom={19} attribution={backup ? '&copy; OpenStreetMap contributors, Humanitarian OpenStreetMap Team' : '&copy; OpenStreetMap contributors'} eventHandlers={handlers} />;
 }
 
-function FitPoints({ points, selected }) {
+function FocusAuthorizedOrigin({origin, restored}) {
+  const map = useMap();
+  const initial = useRef(restored ? `${origin?.lat}:${origin?.lng}` : null);
+  useEffect(() => {
+    const key = `${origin?.lat}:${origin?.lng}`;
+    if (initial.current === key) return;
+    initial.current = key;
+    if (Number.isFinite(origin?.lat) && Number.isFinite(origin?.lng)) map.setView([origin.lat, origin.lng], Math.max(14, map.getZoom()), {animate:false});
+  }, [map, origin?.lat, origin?.lng]);
+  return null;
+}
+
+function MapPointSelection({picking,onPick,onCancel}){
+  const control=useRef(null);
+  const map=useMapEvents({click:event=>{if(picking){const point=map.wrapLatLng(event.latlng);onPick?.({lat:point.lat,lng:point.lng});}}});
+  useEffect(()=>{if(control.current){L.DomEvent.disableClickPropagation(control.current);L.DomEvent.disableScrollPropagation(control.current);}},[picking]);
+  useEffect(()=>{
+    if(!picking)return;
+    const drag=map.dragging.enabled(),zoom=map.touchZoom.enabled();
+    map.dragging.enable();map.touchZoom.enable();map.getContainer().focus({preventScroll:true});
+    const cancel=event=>{if(event.key==='Escape')onCancel?.();};window.addEventListener('keydown',cancel);
+    return()=>{if(!drag)map.dragging.disable();if(!zoom)map.touchZoom.disable();window.removeEventListener('keydown',cancel);};
+  },[map,picking]);
+  return picking?<div ref={control} className="ue-map-pick"><b>{picking==='origin'?'Elegí el origen':'Elegí el destino'}</b><span>Mové el mapa y tocá un punto.</span><div><button type="button" onClick={event=>{event.stopPropagation();const center=map.wrapLatLng(map.getCenter());onPick?.({lat:center.lat,lng:center.lng});}}>Usar el centro</button><button type="button" onClick={event=>{event.stopPropagation();onCancel?.();}}>Cancelar</button></div></div>:null;
+}
+
+function EmbeddedMapGestures({ interactive, picking }) {
   const map = useMap();
   useEffect(() => {
+    const container = map.getContainer();
+    const pointer = window.matchMedia('(pointer: coarse)');
+    function syncDragging() {
+      if (interactive || picking || !pointer.matches) map.dragging.enable();
+      else map.dragging.disable();
+    }
+    function wheel(event) {
+      if (!interactive && !event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      map.setZoomAround(map.mouseEventToContainerPoint(event),
+        Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), map.getZoom() - Math.sign(event.deltaY) * 0.5)));
+    }
+    syncDragging();
+    pointer.addEventListener('change', syncDragging);
+    container.addEventListener('wheel', wheel, { passive: false });
+    return () => {
+      pointer.removeEventListener('change', syncDragging);
+      container.removeEventListener('wheel', wheel);
+    };
+  }, [map, interactive, picking]);
+  return null;
+}
+const routeIcon=label=>L.divIcon({className:'utopy-route-marker',html:`<span>${label}</span>`,iconSize:[32,32],iconAnchor:[16,32]});
+function FitPoints({ points, selected, preserveViewport, restored }) {
+  const map = useMap();
+  const initialized = useRef(restored);
+  const geometry = JSON.stringify(points.map(point => [point.id, point.lat, point.lng]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+  const selection = JSON.stringify([selected?.id, selected?.lat, selected?.lng]);
+  useEffect(() => {
+    if (preserveViewport && initialized.current) return;
     const timer = window.setTimeout(() => {
-      map.invalidateSize();
-      if (selected && Number.isFinite(selected.lat) && Number.isFinite(selected.lng)) { map.setView([selected.lat, selected.lng], Math.max(map.getZoom(), 13)); return; }
+      if (!points.length) return;
+      initialized.current = true;
+      map.invalidateSize({pan:false});
+      if (!preserveViewport && selected && Number.isFinite(selected.lat) && Number.isFinite(selected.lng)) { map.setView([selected.lat, selected.lng], Math.max(map.getZoom(), 13)); return; }
       if (points.length === 1) { map.setView([points[0].lat, points[0].lng], 14); return; }
       if (points.length > 1) map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lng])), { padding: [72, 72], maxZoom: 14 });
     }, 80);
-    return () => window.clearTimeout(timer);
-  }, [map, points, selected]);
+    const preserve = () => { if (preserveViewport) { initialized.current = true; window.clearTimeout(timer); } };
+    const container = map.getContainer();
+    container.addEventListener("pointerdown", preserve);
+    container.addEventListener("wheel", preserve, {passive:true});
+    return () => { window.clearTimeout(timer); container.removeEventListener("pointerdown", preserve); container.removeEventListener("wheel", preserve); };
+  }, [map, geometry, selection, preserveViewport]);
+  useEffect(()=>{
+    const observer=new ResizeObserver(([entry])=>{if(entry.contentRect.width&&entry.contentRect.height)map.invalidateSize({animate:false,pan:true,debounceMoveend:true});});
+    observer.observe(map.getContainer());return()=>observer.disconnect();
+  },[map]);
   return null;
 }
 
@@ -52,12 +120,30 @@ function Viewport({ onChange }) {
   function schedule() {
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
+      if (!map.getContainer().clientWidth || !map.getContainer().clientHeight) return;
       const bounds = map.getBounds().pad(.18);
-      onChange({ north: bounds.getNorth(), south: bounds.getSouth(), east: bounds.getEast(), west: bounds.getWest(), zoom: map.getZoom() });
+      const center = map.getCenter();
+      onChange({ north: bounds.getNorth(), south: bounds.getSouth(), east: bounds.getEast(), west: bounds.getWest(), zoom: map.getZoom(), center: {lat:center.lat,lng:center.lng} });
     }, 140);
   }
   useEffect(() => { schedule(); return () => { if (timer.current) window.clearTimeout(timer.current); }; }, [map]);
   return null;
+}
+
+function CenterMapButton({ origin, selected, points }) {
+  const map = useMap();
+  const button = useRef(null);
+  useEffect(() => { L.DomEvent.disableClickPropagation(button.current); }, []);
+
+  function centerMap() {
+    const target = [selected, origin].find(point => Number.isFinite(point?.lat) && Number.isFinite(point?.lng));
+    if (target) map.panTo([target.lat, target.lng]);
+    else if (points.length > 1) map.fitBounds(L.latLngBounds(points.map(point => [point.lat, point.lng])), { padding: [48, 48], maxZoom: 14 });
+    else if (points.length === 1) map.panTo([points[0].lat, points[0].lng]);
+    else map.setView([-24.0676, -54.3101], 13);
+  }
+
+  return <button ref={button} className="ue-map-center" type="button" aria-label="Centrar mapa" title="Centrar mapa" onClick={centerMap}><LocateFixed size={19} aria-hidden="true"/></button>;
 }
 
 function family(kind) {
@@ -106,8 +192,9 @@ function MapMarker({ point, onSelect }) {
   return <Marker position={[point.lat, point.lng]} icon={icon} eventHandlers={{ click }} />;
 }
 
-export default function CircularGeographicMap({ points, selected, linkedPoints, liveMatches, onSelect, overlaySuppressed, origin }) {
+export default function CircularGeographicMap({ points, selected, linkedPoints, liveMatches, onSelect, overlaySuppressed, origin, embedded = false, interactive = false, picking, onPick, onCancelPick, routeOrigin, routeDestination, onCenter, savedCenter, savedZoom }) {
   const [viewport, setViewport] = useState(null);
+  useEffect(()=>{if(viewport)onCenter?.(viewport.center, viewport.zoom);},[viewport]);
   const [unavailable, setUnavailable] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -116,16 +203,22 @@ export default function CircularGeographicMap({ points, selected, linkedPoints, 
     return () => window.removeEventListener("online", reconnect);
   }, []);
   const rendered = useMemo(() => measureDev("utopy.map.markerDerivation", () => markersInView(points, viewport)), [points, viewport]);
-  const center = origin && Number.isFinite(origin.lat) ? [origin.lat, origin.lng] : points.length ? [points[0].lat, points[0].lng] : [-24.0676, -54.3101];
+  const restored=useRef(Number.isFinite(savedCenter?.lat)&&Number.isFinite(savedCenter?.lng));
+  const center = restored.current ? [savedCenter.lat,savedCenter.lng] : origin && Number.isFinite(origin.lat) ? [origin.lat, origin.lng] : points.length ? [points[0].lat, points[0].lng] : [-24.0676, -54.3101];
   const selectedLocated = Number.isFinite(selected?.lat) && Number.isFinite(selected?.lng);
   return <Layer>
     <style>{`.utopy-geographic-marker{background:transparent;border:0}.utopy-geographic-marker span{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:#fff;border:2px solid #ceb17d;box-shadow:0 7px 19px #18223830;color:#1b2740;font-weight:900;font-size:17px}`}</style>
-    <MapContainer center={center} zoom={13} zoomControl={false} scrollWheelZoom style={{ height: "100%", width: "100%" }}>
+    <MapContainer center={center} zoom={restored.current && Number.isFinite(savedZoom) ? savedZoom : 13} zoomControl={false} scrollWheelZoom={!embedded} dragging touchZoom zoomSnap={0.25} wheelDebounceTime={40} style={{ height: "100%", width: "100%" }}>
+      {embedded && <EmbeddedMapGestures interactive={interactive} picking={Boolean(picking)}/>}
       <Tiles onUnavailable={setUnavailable} retry={retry} />
       {!overlaySuppressed ? <ZoomControl position="topleft" zoomInTitle="Acercar" zoomOutTitle="Alejar" /> : null}
-      <FitPoints points={points} selected={selected} />
+      {embedded && <CenterMapButton origin={origin} selected={selected} points={points}/>}
+      <FitPoints points={points} selected={selected} preserveViewport={embedded} restored={restored.current} /><FocusAuthorizedOrigin origin={origin} restored={restored.current}/>
+      <MapPointSelection picking={picking} onPick={onPick} onCancel={onCancelPick}/>
+      {routeOrigin&&Number.isFinite(routeOrigin.lat)&&Number.isFinite(routeOrigin.lng)?<Marker position={[routeOrigin.lat,routeOrigin.lng]} icon={routeIcon('A')} title={`Origen: ${routeOrigin.label}`} alt="Origen"/>:null}
+      {routeDestination&&Number.isFinite(routeDestination.lat)&&Number.isFinite(routeDestination.lng)?<Marker position={[routeDestination.lat,routeDestination.lng]} icon={routeIcon('B')} title={`Destino: ${routeDestination.label}`} alt="Destino"/>:null}
       <Viewport onChange={setViewport} />
-      {rendered.map((point) => <MapMarker key={point.id} point={point} onSelect={onSelect} />)}
+      {rendered.map((point) => <MapMarker key={point.id} point={point} onSelect={picking?point=>onPick?.({lat:point.lat,lng:point.lng}):onSelect} />)}
       {selectedLocated ? linkedPoints.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng)).map((p) => <Polyline key={`link:${p.id}`} positions={[[selected.lat, selected.lng], [p.lat, p.lng]]} pathOptions={{ color: "#22a8a0", weight: 2, opacity: .7, dashArray: "7 8" }} />) : null}
       {selectedLocated ? liveMatches.filter((match) => Number.isFinite(match.point?.lat) && Number.isFinite(match.point?.lng)).map((match) => <Polyline key={`match:${match.id}`} positions={[[selected.lat, selected.lng], [match.point.lat, match.point.lng]]} pathOptions={{ color: "#8479d8", weight: 2, opacity: .6, dashArray: "4 8" }} />) : null}
     </MapContainer>

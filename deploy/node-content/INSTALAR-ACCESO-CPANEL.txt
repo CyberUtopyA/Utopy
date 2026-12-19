@@ -1,0 +1,56 @@
+UTOPY - SERVIDOR UNIVERSAL, ALTA AUTOMATICA
+
+CONFIGURAR UNA SOLA VEZ
+1. Conservar copia de los archivos actuales, .private y bases de datos.
+2. Extraer BACKEND-PRIVADO.zip en /home/utopvrge/utopy-node, fuera de public_html.
+3. Mantener la misma aplicacion cPanel /api/living-booking, Node 24.22.3 e inicio app.cjs.
+4. Verificar deployment.json: publicOrigin debe ser https://market.utopy.live.
+   allowNodeEnrollment=true habilita altas firmadas por sus propietarios; maxNodes limita el host.
+5. Ejecutar Run NPM Install y Restart. El paquete usa la ruta absoluta del vendor
+   para evitar el problema de npm con nodevenv en CloudLinux.
+6. Publicar WEB-PUBLICA.zip en la raiz web conservando configuracion existente.
+
+DESPUES, PARA CUALQUIER NODO
+Mi Espacio > Mi nodo > Conectar mi nodo.
+Ingresar celular y contrasena y autorizar. El alta envia el manifiesto firmado,
+valida la misma Identidad Viva y configura el nodo en la base persistente compartida.
+No requiere archivos JSON, Terminal, variables, despliegues ni reinicios por negocio.
+Los nuevos nodos pueden crearse y conectarse en un mismo paso desde Activar mi nodo.
+La direccion publica se descubre desde el backend: ya no exige subir lua-node.json
+ni bassi-node.json. Los archivos antiguos siguen siendo compatibles, no se borran.
+
+SEGURIDAD Y CONTINUIDAD
+Cada propietario utiliza su identidad real. Una identidad puede administrar varios
+nodos, pero no se debe repartir su contrasena maestra a distintas personas.
+Las delegaciones y cambios de propietario conservan los mecanismos existentes.
+Un telefono es un identificador de acceso, no una verificacion SMS ni una concesion de propiedad.
+No se promueven cuentas ni premios de simulacion a datos reales.
+
+El servidor genera .private/host.json, la clave privada de almacenamiento, el runtime
+tecnico del host y la base SQLite. Las claves tecnicas de nodos se cifran dentro de
+la misma base; no se generan carpetas ni archivos de configuracion por negocio.
+Respaldar .private de manera privada y no publicarla nunca.
+Los respaldos personales permanecen cifrados por su contrasena.
+Los mandatos, manifiestos y pruebas firmadas controlan el acceso a cada nodo.
+No se sobrescribe un nodo, un enlace o un telefono que pertenezca a otra identidad.
+
+La identidad de una persona es la misma al entrar desde otro dispositivo.
+Si ya existe en un navegador local, recuperarla una sola vez en el sitio HTTPS
+publicado. No crear identidades nuevas por cada actividad o nodo.
+
+COMPATIBILIDAD
+Instalaciones antiguas con .private/host.json conservan sus nodos y datos.
+Para habilitar el alta automatica en una configuracion anterior agregar
+allowNodeEnrollment:true UNA SOLA VEZ. Las entradas legacy se migran a la misma base
+sin cambiar nodeId ni propietario y sin importar cuentas de prueba.
+Instalaciones con un host Runtime personalizado mantienen su configuracion explicita:
+esos hosts deben implementar prepareNode/attachStore para habilitar altas automaticas.
+
+VALIDACION
+Pruebas locales con HTTP real, dos propietarios diferentes, firmas verificadas,
+reinicio del proceso, aislamiento de nodos, cifrado y rechazo de colisiones y falsificaciones.
+Despues de publicar comprobar ingreso, configuracion, cambio de contrasena y volver
+al nodo en HTTPS. La verificacion local no equivale a conexion publica comprobada.
+WhatsApp/Meta, medios y pagos siguen requiriendo sus proveedores reales.
+
+MIGRACION DESDE LOCAL: permite activar desde localhost con prueba firmada del propietario. Solo el alta acepta ese origen; ingresar y recuperar siguen en el dominio publico. Despues de conectar, tocar Abrir mi nodo online. allowLoopbackEnrollment puede desactivarse al terminar la migracion.

@@ -1,3 +1,4 @@
+import {reviewCheckoutCart,type CheckoutCartLine} from '../mt/cartCheckout';
 // src/mt/CheckoutModal.tsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import styled from "styled-components";
@@ -544,6 +545,7 @@ type FinanceChoice = "cash" | "credit";
 type CheckoutProps = {
   open: boolean;
   product: any;
+  cartLines?:CheckoutCartLine[];
   activeCajero?: { id: string; nombre?: string; meta?: any } | null;
   onNeedCajero?: () => void;
   onClose: () => void;
@@ -876,6 +878,7 @@ function buildAlternativeMethods(args: {
 export default function CheckoutModal({
   open,
   product,
+  cartLines,
   activeCajero,
   onNeedCajero,
   onClose,
@@ -883,6 +886,7 @@ export default function CheckoutModal({
   onDone,
 }: CheckoutProps) {
   const shouldRender = !!open && !!product;
+  useEffect(()=>{if(open)setQty(1);},[open,product?.id]);
   const [qty, setQty] = useState<number>(1);
   const [busy, setBusy] = useState(false);
   const confirmingRef = useRef(false);
@@ -1035,7 +1039,7 @@ const buyerId = useMemo(() => {
     [product],
   );
 
-  const supportsModifiers = modifierGroups.length > 0;
+  const supportsModifiers = !cartLines?.length && modifierGroups.length > 0;
 
   const supportsDelivery = useMemo(
     () =>
@@ -1156,12 +1160,12 @@ const buyerId = useMemo(() => {
 
   const merchandising = useMemo(() => readPublishedMerchandising(product), [product]);
   const unitPriceNum = useMemo(
-    () =>
+    () => cartLines?.length ? cartLines.reduce((sum,line)=>sum+line.qty*line.unitPrice,0) :
       Math.max(
         0,
         num(merchandising.finalPrice ?? product?.precio ?? product?.price ?? 0, 0) + modifierDelta,
       ),
-    [merchandising.finalPrice, product?.precio, product?.price, modifierDelta],
+    [cartLines, merchandising.finalPrice, product?.precio, product?.price, modifierDelta],
   );
 
   const totalNum = useMemo(() => {
@@ -2007,7 +2011,8 @@ useEffect(() => {
       ? { id: activeCajero.id, nombre: activeCajero.nombre || "Cajero" }
       : { id: null, nombre: null };
 
-    const qNum = Math.max(1, Number(qty || 1));
+    const qNum = cartLines?.length?1:Math.max(1, Number(qty || 1));
+    const cartReview=cartLines?.length?reviewCheckoutCart(cartLines):null;
     const priceNum = unitPriceNum;
 
     if (productUnavailable) {
@@ -2163,7 +2168,7 @@ useEffect(() => {
         price: priceNum,
         total,
         currency,
-        items: [
+        items: cartReview ? cartReview.items.map((line,index)=>({...line,orderLineId:orderLineId+':'+index})) : [
           {
             orderLineId,
             productId: product?.id,
@@ -2684,7 +2689,7 @@ void emitPaymentSessionOpen({
   const oldUnitPrice = merchandising.basePrice
     ? merchandising.basePrice + modifierDelta
     : null;
-  const oldTotal = oldUnitPrice ? oldUnitPrice * Math.max(1, qty) : null;
+  const oldTotal = !cartLines?.length && oldUnitPrice ? oldUnitPrice * Math.max(1, qty) : null;
   const savingsTotal = merchandising.discountAmount
     ? merchandising.discountAmount * Math.max(1, qty)
     : 0;
@@ -3037,14 +3042,15 @@ void emitPaymentSessionOpen({
             <ProductInfo>
               <div className="product-name">{compactProductLabel(product)}</div>
               <div className="seller">{sellerDisplayName}</div>
+              {cartLines?.map(line=><div key={line.id}>{line.qty} × {line.nombre}</div>)}
               <div className={productUnavailable ? "availability unavailable" : "availability"}>
                 {productUnavailable ? "No disponible" : canonicalProduct.stock != null ? String(canonicalProduct.stock) + " disponibles" : "Disponible"}
               </div>
-              <QuantityControl aria-label="Cantidad">
+              {!cartLines?.length&&<QuantityControl aria-label="Cantidad">
                 <button type="button" onClick={() => setQty((current) => Math.max(1, current - 1))} aria-label="Quitar uno">−</button>
                 <b>{qty}</b>
                 <button type="button" onClick={() => setQty((current) => current + 1)} aria-label="Agregar uno">+</button>
-              </QuantityControl>
+              </QuantityControl>}
             </ProductInfo>
             <ProductPrice>
               {oldTotal && savingsTotal > 0 ? <s>{formatCheckoutMoney(oldTotal, payPanelCurrency)}</s> : null}
@@ -3649,7 +3655,7 @@ void emitPaymentSessionOpen({
               type="number"
               min={1}
               value={qty}
-              onChange={(e) => setQty(Math.max(1, Number(e.target.value || 1)))}
+              disabled={!!cartLines?.length} onChange={(e) => setQty(Math.max(1, Number(e.target.value || 1)))}
             />
           </RowGap>
 

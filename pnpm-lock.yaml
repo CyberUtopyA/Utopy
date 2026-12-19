@@ -84,7 +84,7 @@ importers:
         specifier: ^0.170.0
         version: 0.170.0
       utopy:
-        specifier: file:vendor\utopy-2.0.0-beta.3-interface-a2e06908.tgz
+        specifier: file:vendor/utopy-2.0.0-beta.3-interface-a2e06908.tgz
         version: file:vendor/utopy-2.0.0-beta.3-interface-a2e06908.tgz
       uuid:
         specifier: ^11.1.0

@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {createServer,transformWithEsbuild} from 'vite';
+import {createServer as httpServer} from 'node:http';
+import {createRequire} from 'node:module';
+const require=createRequire(new URL('../../lyv/package.json',import.meta.url)),{chromium}=require('playwright-core');
+// Actual overlay and React state lifecycle. The profile/storage services and node
+// content below it are isolated fixtures; this does not assert hosting connectivity.
+const stubs={
+ '../mt/mt.liveStore':"const all=[];export const mtLiveSnapshot=()=>all;export const mtLiveSubscribe=()=>()=>{};",
+ '../utopy/identityContext':"export const resolveCurrentIdentityContext=async()=>({actorId:'actor:fixture'});",
+ '../mt/rental.domain':"export const manageableRentalProperties=async()=>[{id:'p',name:'Apartamento real de prueba',ownerId:'owner:test',availableRooms:1,rooms:[{id:'u1',number:1,state:'AVAILABLE',revision:2,price:1000000,currency:'PYG'},{id:'u2',number:2,state:'OCCUPIED',revision:3,price:900000,currency:'PYG'}]}];export const setRentalUnitAvailability=async input=>{window.unitChange=input;};"
+};
+const entry=`import React from 'react';import {BrowserRouter} from 'react-router-dom';import {createRoot} from 'react-dom/client';import Management from '/src/pages/SkylinesManagement.tsx';createRoot(document.getElementById('root')).render(<BrowserRouter><Management/></BrowserRouter>);`;
+const vite=await createServer({configFile:false,cacheDir:'node_modules/.vite-rental-ui',esbuild:{jsx:'automatic'},plugins:[{name:'space-overlay-fixtures',enforce:'pre',resolveId(id,importer){if(id==='/space-fixture.tsx')return id;if(importer?.includes('SkylinesManagement.tsx')&&id in stubs)return '\0space:'+id;},load(id){if(id==='/space-fixture.tsx')return entry;if(id.startsWith('\0space:'))return stubs[id.slice(7)];},async transform(code,id){if(id.startsWith('\0space:'))return transformWithEsbuild(code,'space.tsx',{loader:'tsx'});}}],optimizeDeps:{include:['react','react-dom/client','react/jsx-runtime']},server:{middlewareMode:true,hmr:false},appType:'custom',logLevel:'silent'});
+const server=httpServer(async(req,res)=>{if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end(await vite.transformIndexHtml('/',`<meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module" src="/space-fixture.tsx"></script>`));return;}vite.middlewares(req,res,()=>{res.statusCode=404;res.end();});});let browser;
+try{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));browser=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true});const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',error=>errors.push(error.message));await page.goto('http://127.0.0.1:'+server.address().port,{waitUntil:'domcontentloaded',timeout:90000});
+ await page.getByRole('heading',{name:'Mis propiedades',exact:true}).waitFor();await page.getByRole('button',{name:'Gestionar unidades',exact:true}).click();assert.equal(await page.getByRole('heading',{name:'Unidad 1',exact:true}).isVisible(),true);const available=page.getByRole('article').filter({has:page.getByRole('heading',{name:'Unidad 1',exact:true})});const occupied=page.getByRole('article').filter({has:page.getByRole('heading',{name:'Unidad 2',exact:true})});assert.equal(await occupied.getByRole('button').isDisabled(),true);await available.getByRole('button').click();assert.deepEqual(await page.evaluate(()=>window.unitChange),{propertyId:'p',unitId:'u1',ownerId:'owner:test',expectedRevision:2,available:false});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);
+ console.log('OK: real apartment management UI lists units, blocks occupied units, sends existing revision-aware availability action and fits mobile. Services isolated.');
+}finally{await browser?.close();await vite.close();await new Promise(resolve=>server.close(resolve));}

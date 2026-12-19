@@ -56,7 +56,7 @@ export default function LivingPilotWorkspace({ pilot }: { pilot: PilotKey }) {
     const link = document.createElement("a"); link.href = url; link.download = `${pilot}-demostracion-firmada.json`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return <section className="mx-auto max-w-4xl space-y-5 pb-12 text-slate-900">
-    <button type="button" className="flex min-h-11 items-center gap-2 font-bold" onClick={() => navigate("/falcon/daily")}><ArrowLeft size={18}/> Volver a Daily</button>
+    <button type="button" className="flex min-h-11 items-center gap-2 font-bold" onClick={() => navigate("/market")}><ArrowLeft size={18}/> Volver a Daily</button>
     <header className="rounded-[28px] border border-amber-200 bg-gradient-to-br from-white to-amber-50 p-5 sm:p-8">
       <span className="text-xs font-bold uppercase tracking-widest text-amber-800">Piloto · demostración local</span>
       <h1 className="mt-2 text-3xl font-black">{config.icon} {config.name}</h1><p className="mt-2 text-slate-600">{config.summary}</p>

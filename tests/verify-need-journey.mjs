@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {needRecord,proposalRecord,agreementEvent,projectAgreement} from '../src/utopy/needContracts.mjs';
+import {deterministicNeed,interpretLivingNeed} from '../src/utopy/needInterpreter.mjs';
+const need=needRecord({id:'need:test',actorId:'person:a',text:'Fabricar y entregar muebles',participants:['node:a','node:b']});
+assert.equal(need.kind,'need.publish');assert.deepEqual(need.meta.scopes,['participants']);
+const quote=await proposalRecord({id:'quote:test',need,nodeId:'node:a',steps:[{nodeId:'node:a',capabilityRef:'cap:a',summary:'Fabricar'},{nodeId:'node:b',capabilityRef:'cap:b',summary:'Entregar'}],conditions:'Solo después de la aceptación de todos',partial:false});
+const events=[];const emit=(who,op)=>events.push(agreementEvent(quote,who,op));
+emit('person:a','accept');emit('node:a','accept');assert.equal(projectAgreement(quote,events).accepted,false);
+emit('node:b','accept');assert.equal(projectAgreement(quote,events).accepted,true);
+emit('node:a','start');emit('node:a','complete');assert.equal(projectAgreement(quote,events).completed,false);
+emit('node:b','start');emit('node:b','complete');assert.equal(projectAgreement(quote,events).completed,true);
+emit('person:a','confirm');assert.equal(projectAgreement(quote,events).confirmed,true);
+assert.throws(()=>agreementEvent(quote,'node:intruder','accept'));
+assert.throws(()=>agreementEvent(quote,'node:a','confirm'));
+const other={...quote,attrs:{...quote.attrs,termsHash:'changed'}};assert.equal(projectAgreement(other,events).accepted,false);
+const single=await proposalRecord({id:'quote:single',need,nodeId:'node:a',steps:[{nodeId:'node:a',capabilityRef:'cap:a',summary:'Propuesta individual'}],conditions:'Por confirmar',partial:true});
+assert.equal(projectAgreement(single,[agreementEvent(single,'person:a','accept')]).accepted,false);
+assert.equal(projectAgreement(single,[agreementEvent(single,'person:a','accept'),agreementEvent(single,'node:a','accept')]).accepted,true);
+assert.equal(projectAgreement(single,[agreementEvent(single,'node:a','cancel')]).cancelled,true);
+await assert.rejects(proposalRecord({id:'bad',need:{...need,attrs:{...need.attrs,type:'mobility'}},nodeId:'node:a',steps:quote.attrs.steps,conditions:'Bypass'}));
+assert.equal((await interpretLivingNeed('Necesito un transporte')).type,'mobility');
+assert.equal((await interpretLivingNeed('Necesito un servicio',async()=>({query:'x',type:'general',constraints:[],pay:true}))).source,'deterministic');
+assert.equal((await interpretLivingNeed('Necesito algo',()=>new Promise(()=>{}),{timeoutMs:5})).source,'deterministic');
+console.log('OK: single/multi-node consent, execution, confirmation, cancellation, terms isolation, specialized-operation guard and interpreter fallback. Contract tests only; no live providers claimed.');
+
+assert.equal(deterministicNeed("viajar").type,"mobility");
+assert.equal(deterministicNeed("Quiero viajar al centro").type,"mobility");

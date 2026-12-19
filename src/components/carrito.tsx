@@ -342,7 +342,7 @@ function safeStr(x: any) {
 
 type CartCheckoutPayload = {
   kind: "market.cart.checkout";
-  cajero: { id: string; nombre?: string };
+  cajero: { id: string | null; nombre?: string };
   currency: { symbol: string; token?: TokenMeta | null };
   totals: { total: number };
   items: Array<{
@@ -396,6 +396,7 @@ function resolveSellerKey(p: any): { sellerId: string; sellerName?: string | nul
     null;
 
   const sellerId =
+    p?.sellerNodeId ?? p?.attrs?.sellerNodeId ?? p?.meta?.sellerNodeId ??
     p?.sellerId ??
     p?.attrs?.sellerId ??
     p?.meta?.sellerId ??
@@ -541,11 +542,11 @@ const getImg = (p: any) => {
       activeCajero?.meta?.currencySymbol ?? activeCajero?.meta?.currency?.symbol ?? null;
 
     const token = firstToken || cajToken || null;
-    const symbol = token?.symbol || cajSymbol || "PYG";
+    const symbol = firstToken?.symbol || cart[0]?.meta?.currency || token?.symbol || cajSymbol || "PYG";
 
     const tokenKeys = new Set(
       cart
-        .map((it: any) => it?.meta?.token?.address || it?.token?.address || "__NATIVE__")
+        .map((it: any) => it?.meta?.token?.address || it?.token?.address || it?.meta?.currency || "PYG")
         .filter(Boolean)
     );
 
@@ -553,10 +554,6 @@ const getImg = (p: any) => {
       return { symbol, token, warning: "Tenés productos con monedas distintas. Separá el pedido por moneda." };
     }
 
-    // ✅ el cajero es requerido para confirmar
-    if (!activeCajero?.id) {
-      return { symbol, token, warning: "Seleccioná un cajero (Caja) para confirmar el pedido." };
-    }
 
     return { symbol, token };
   };
@@ -584,7 +581,7 @@ const confirmarPedido = async () => {
     // El carrito prepara contexto; Checkout crea la única orden canónica.
     onCheckout?.({
       kind: "market.cart.checkout",
-      cajero: { id: String(activeCajero?.id || "caja:unknown"), nombre: activeCajero?.nombre },
+      cajero: { id: activeCajero?.id || null, nombre: activeCajero?.nombre },
       currency: { symbol: currency.symbol, token: currency.token ?? null },
       totals: { total },
       items: cart.map((p: any) => {
@@ -602,7 +599,6 @@ const confirmarPedido = async () => {
     });
 
     // ✅ 4) limpiar y cerrar
-    clearCart();
     onClose();
   } catch (e: any) {
     setErr(e?.message || "No se pudo confirmar el pedido.");
@@ -613,7 +609,7 @@ const confirmarPedido = async () => {
 
   const currency = resolveCurrency();
   const canConfirm =
-    cart.length > 0 && !busy && !!activeCajero?.id && !multiSellerWarning && !currency.warning;
+    !!onCheckout && cart.length > 0 && !busy && !multiSellerWarning && !currency.warning;
 
   return (
     <>
@@ -688,9 +684,7 @@ const confirmarPedido = async () => {
             <span>{formatMoney(total, currency.symbol)}</span>
           </TotalRow>
 
-          <Note>
-            Caja: <b>{activeCajero?.nombre || "sin turno"}</b> · Moneda: <b>{currency.symbol}</b>
-          </Note>
+
 
           {/* ✅ bloqueos/avisos */}
           {multiSellerWarning && <ErrorNote>{multiSellerWarning}</ErrorNote>}
@@ -698,11 +692,7 @@ const confirmarPedido = async () => {
           {err && <ErrorNote>{err}</ErrorNote>}
 
           {/* ✅ si no hay cajero, botón para abrir selector */}
-          {!activeCajero?.id && (
-            <ConfirmBtn type="button" tone="dark" disabled={busy} onClick={() => onNeedCajero?.()}>
-              Elegir cajero / caja
-            </ConfirmBtn>
-          )}
+
 
           <ConfirmBtn disabled={!canConfirm} onClick={confirmarPedido}>
             {busy ? "Enviando..." : "Confirmar pedido"}

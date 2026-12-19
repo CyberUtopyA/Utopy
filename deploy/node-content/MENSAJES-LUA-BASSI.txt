@@ -1,0 +1,38 @@
+﻿MENSAJES PARA ENVIAR PERSONALMENTE
+Reemplazá [ENLACE PRIVADO DE PRUEBA] por el acceso que les vayas a compartir.
+El acceso celular/contraseña aún es local: no enviar localhost como enlace remoto
+ni anunciar gestión online hasta desplegar el backend productivo.
+
+LUA
+Hola 😊 Ya está preparada una nueva versión de tu espacio LUA para que la revisemos.
+Ahora podés organizar profesionales, horarios, descansos, citas y servicios;
+gestionar fotos y videos desde Multimedia; y preparar tu Ruleta de la Suerte.
+La ruleta permite desde un solo premio, cupos de inscripción, límite de giros,
+fecha de cierre y condiciones. Cuando una clienta reserva, puede anotarse
+voluntariamente si hay un sorteo abierto. También tenés acceso a Mi Espacio
+para volver a tu nodo y a MS Market, con una interfaz más clara para celular.
+
+Acceso de prueba: [ENLACE PRIVADO DE PRUEBA]
+Celular: +595 975 133 564
+Contraseña temporal: [TE LA ENVÍO POR PRIVADO]
+Podés cambiarla desde el menú de tu nodo.
+Esta revisión usa datos de prueba; la agenda y los sorteos reales se habilitan
+al terminar la conexión del servidor.
+
+BASSI
+Hola 😊 Ya está preparada la nueva versión de Bassi para que la revisemos.
+Sumamos tus cinco videos de limpieza facial, permanente y rizos, alisado,
+cortes y tratamientos capilares en Inspiración, con una presentación azul noche
+y dorada. Se abren en grande y podés pasar de uno a otro deslizando, con sonido
+opcional y sin cargar todos los videos a la vez.
+También mejoramos la lectura de botones y formularios, la gestión de horarios,
+profesionales y servicios, y reunimos fotos y videos en Multimedia. Desde
+Mi Espacio podés volver a tu nodo o a MS Market; el menú del logo permite gestionar.
+La herramienta de sorteos también está disponible si decidís utilizarla.
+
+Acceso de prueba: [ENLACE PRIVADO DE PRUEBA]
+Celular: +595 981 348 846
+Contraseña temporal: [TE LA ENVÍO POR PRIVADO]
+Podés cambiarla desde el menú de tu nodo.
+Esta revisión usa datos de prueba; la gestión online se habilita al terminar
+la conexión del servidor.

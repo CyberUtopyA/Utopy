@@ -7,6 +7,7 @@
 // - Helpers para emitir/escuchar intents por ns
 
 // Tipos básicos de la red
+import {interpretLivingNeed} from './needInterpreter.mjs';
 export type UId = string;
 export type NS = string; // ej: "mt:market", "hl:salud", "en:energia"
 
@@ -90,12 +91,14 @@ export type DomainModule = {
 // Opciones globales
 export type SymbiosisOpts = {
   clock?: () => number; // por si usas lamport/vector clock
+  needInterpreter?: (input:{text:string;signal:AbortSignal})=>Promise<unknown>;
 };
 
 // -------------------------------------------------------------------------------------
 // Núcleo
 // -------------------------------------------------------------------------------------
 export class SymbiosisCore {
+  interpretNeed(text:string) { return interpretLivingNeed(text,this.opts.needInterpreter); }
   private opts: SymbiosisOpts;
   private domains = new Map<NS, DomainModule>();
   private state = new Map<NS, SymStateNS>();

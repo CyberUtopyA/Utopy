@@ -3,7 +3,7 @@ import { webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, transformWithEsbuild } from 'vite';
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
-const server = await createServer({server:{middlewareMode:true},appType:'custom',logLevel:'silent'});
+const server = await createServer({configFile:false,optimizeDeps:{noDiscovery:true,entries:[]},server:{middlewareMode:true},appType:'custom',logLevel:'silent'});
 try {
   const workspace = await server.ssrLoadModule('/src/utopy/businessWorkspace.ts');
   const manifests = await server.ssrLoadModule('/src/mt/utopy.nodeManifest.ts');
@@ -23,6 +23,12 @@ try {
   }
   const registry = await workspace.businessRegistry(records);
   assert.equal(registry.length,6,'all configurations use the same real signing/verifying path');
+  const renamed={...registry[0],slug:'new-public-link'};
+  assert.equal(workspace.findBusinessEntry([renamed],renamed.nodeId),renamed,'stable node link survives public slug change');
+  assert.equal(workspace.findBusinessEntry([renamed],renamed.slug),renamed);
+  assert.equal(workspace.findBusinessEntry([renamed,{...registry[1],slug:renamed.nodeId}],renamed.nodeId),undefined,'ambiguous aliases do not select a controller');
+  const isolated=await workspace.businessRegistry(records,async(manifest,all)=>{if(manifest.id===records[0].id)throw Error('malformed signature fixture');return manifests.verifyNodeManifestDV(manifest,all);});
+  assert.equal(isolated.length,registry.length-1,'one malformed network record cannot remove every valid node');
   for (const entry of registry) {
     assert.equal((await workspace.businessAccess(entry,records))?.actorId,owner.actorId);
     assert.equal((await workspace.businessAccess({...entry,manifest:{...entry.manifest,attrs:{...entry.manifest.attrs,nodeName:'tampered'}}},records)),null);

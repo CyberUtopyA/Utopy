@@ -17,7 +17,7 @@ const PHOTOS = [
 function legacyDVs() {
   const meta = { ns: "skylines:rental", scopes: ["public", "market", "falcon.skylines"], migration: MIGRATION_VERSION };
   const ownerId = "82fcaaee-ac3a-4d08-86f8-9ccc950e4f28";
-  const owner = { id: ownerId, kind: "skylines.owner.profile", attrs: { ownerId, actorId: ownerId, nombreCompleto: "EDUARDO DERLIS FALCON MORINGO", documento: "1.195.155", domicilio: "Santa Teresa", ciudad: "Salto del Guairá", departamento: "Canindeyú", pais: "Paraguay", documentRepresentation: "Eduardo Derlis Falcon Moringo, C.I. Nº 1.195.155, domiciliado en Santa Teresa, Salto del Guairá, Canindeyú, Paraguay." }, traits: ["identity.owner", "skylines:owner"], meta: { ns: "skylines:private", scopes: ["participants"], migration: MIGRATION_VERSION } };
+  const owner = { id: ownerId, kind: "skylines.owner.profile", attrs: { ownerId, actorId: ownerId, }, traits: ["identity.owner", "skylines:owner"], meta: { ns: "skylines:private", scopes: ["participants"], migration: MIGRATION_VERSION } };
   const property = { id: PROPERTY_ID, kind: "rental.property", attrs: { propertyId: PROPERTY_ID, name: "Apartamentos Eduardo Falcon", ownerId, operation: "Alquiler", tipo: "alquiler", propertyType: "apartamentos", city: "Salto del Guairá", jurisdiccion: "Salto del Guairá, Canindeyú, Paraguay", description: "Propiedad de alquiler con 5 unidades en Salto del Guairá.", image: PHOTOS[0], photos: PHOTOS, location: [-24.067593291641767, -54.31018622113842], geo: { lat: -24.067593291641767, lng: -54.31018622113842 }, state: "ACTIVE" }, traits: ["rental:property", "skylines:rental", "frequency:discoverable"], meta };
   const prices = [800000, 800000, 1000000, 1000000, 1500];
   const units = prices.map((price, index) => { const unitId = `${PROPERTY_ID}-unidad-${index + 1}`; const currency = index === 4 ? "BRL" : "PYG"; return { id: unitId, kind: "rental.unit", attrs: { propertyId: PROPERTY_ID, unitId, roomId: unitId, number: index + 1, floor: index === 4 ? "segundo piso" : "", price, currency, state: "AVAILABLE", available: true, revision: 1, image: PHOTOS[0], photos: PHOTOS }, traits: ["rental:unit", "skylines:rental"], meta }; });
@@ -25,6 +25,8 @@ function legacyDVs() {
   return [owner, property, ...units, ...offers];
 }
 
+const roomFourRates={price:800000,standardPrice:800000,contractPrice:750000,longTermPrice:750000,minimumMonthsForLongTermPrice:6};
+const roomFourPhotos=['habitacion','bano'].map(name=>`/media/skylines/renta-001/pieza-4/${name}.png`);
 function km2RentalDVs() {
   const meta = { ns: "skylines:rental", scopes: ["public", "market", "falcon.skylines"], migration: KM2_MIGRATION_VERSION };
   const ownerId = "6c44e912-c220-4f51-91dd-b317d639fc58";
@@ -39,13 +41,6 @@ function km2RentalDVs() {
     attrs: {
       ownerId,
       actorId: ownerId,
-      nombreCompleto: "Mateo Valentin Falcon Villallba",
-      documento: "7.636.446",
-      domicilio: "Salto del Guairá",
-      ciudad: "Salto del Guairá",
-      departamento: "Canindeyú",
-      pais: "Paraguay",
-      documentRepresentation: "Mateo Valentin Falcon Villallba, C.I./RUC Nº 7.636.446, domiciliado en Salto del Guairá, Paraguay.",
     },
     traits: ["identity.owner", "skylines:owner"],
     meta: { ns: "skylines:private", scopes: ["participants"], migration: KM2_MIGRATION_VERSION },
@@ -76,7 +71,8 @@ function km2RentalDVs() {
   };
   const roomNumbers: Array<number | string> = [1, 2, 3, 4, 5, 6, 7, "Salón"];
   const units = roomNumbers.map((number) => {
-    const available = number === 6;
+    const available = number === 4 || number === 6;
+    const media=number===4?roomFourPhotos:photos;
     const unitId = `${KM2_PROPERTY_ID}-unidad-${String(number).toLowerCase().replace(/ó/g, "o")}`;
     const salon = number === "Salón";
     return {
@@ -93,17 +89,18 @@ function km2RentalDVs() {
         contractPrice: salon ? 1300000 : 850000,
         longTermPrice: salon ? null : 850000,
         minimumMonthsForLongTermPrice: salon ? null : 6,
+        ...(number===4?roomFourRates:{}),
         currency: "PYG",
         state: available ? "AVAILABLE" : "UNAVAILABLE",
         available,
         revision: 1,
-        ...([5,6].includes(Number(number))?{contractDefaults:{...KM2_CONTRACT_DEFAULTS},contractTemplate:'km2-owner-model-v1'}:{}),
+        ...([4,5,6].includes(Number(number))?{contractDefaults:{...KM2_CONTRACT_DEFAULTS},contractTemplate:'km2-owner-model-v1'}:{}),
         furnished: !salon,
         airConditioning: !salon,
         servicesIncluded: property.attrs.servicesIncluded,
         description: salon ? "Salón comercial." : property.attrs.description,
-        image: photos[0],
-        photos,
+        image: media[0],
+        photos: media,
       },
       traits: ["rental:unit", "skylines:rental"],
       meta,
@@ -125,7 +122,7 @@ function km2RentalDVs() {
       territory: "Salto del Guairá",
       available: unit.attrs.available,
       capability: "alquilar vivienda",
-      image: photos[0],
+      image: unit.attrs.image,
     },
     traits: ["rental:offer", "frequency:offer", "skylines:rental"],
     meta,
@@ -226,8 +223,21 @@ async function migrateKm2RoomFivePhoto() {
 }
 
 let readiness: Promise<void> | null = null;
+async function updateKm2RoomFour(){
+ const unitId=KM2_PROPERTY_ID+'-unidad-4';
+ for(const id of [unitId,'rental.offer:'+unitId]){
+  const allLive=mtLiveSnapshot();
+  const current=allLive.find(d=>d.id===id);
+  if(!current||current.meta?.migration!==KM2_MIGRATION_VERSION||current.meta?.roomFourRatesV1)continue;
+  const a=current.attrs;
+  const original=!current.meta.roomFourUpdated&&Number(a.revision??1)===1&&a.available===false&&(id!==unitId||a.state==='UNAVAILABLE')
+    &&!allLive.some(d=>d.attrs?.unitId===unitId&&/^rental\.(hold|contract|renewal|unit)\./.test(d.kind));
+  const attrs={...a,...roomFourRates,...(id===unitId?{}:{amount:roomFourRates.price}),...(original?{available:true,...(id===unitId?{state:'AVAILABLE'}:{})}:{}),image:roomFourPhotos[0],...(id===unitId?{photos:roomFourPhotos}:{})};
+  await publishAuthorizedDV({dv:{...current,attrs,meta:{...current.meta,roomFourUpdated:true,roomFourRatesV1:true,version:Number(current.meta.version||0)+1,updatedAt:new Date().toISOString()}},allLive,action:'rental.legacy.import',sensitivity:'ephemeral'});
+ }
+}
 async function prepareKm2ContractDefaults(){
-  for(const number of [5,6]){
+  for(const number of [4,5,6]){
     const allLive=mtLiveSnapshot();
     const unit=allLive.find(dv=>dv.kind==='rental.unit'&&dv.id===`${KM2_PROPERTY_ID}-unidad-${number}`);
     if(!unit||unit.attrs?.contractDefaults)continue;
@@ -241,6 +251,7 @@ export function ensureSkylinesRentalIdentityReady() {
     await migrateKm2RoomFive();
     await migrateKm2RoomFiveVideo();
     await migrateKm2RoomFivePhoto();
+    await updateKm2RoomFour();
     await prepareKm2ContractDefaults();
   })().catch((error) => { readiness = null; throw error; });
   return readiness;
