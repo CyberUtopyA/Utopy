@@ -7,8 +7,13 @@ const original=jsPDF.API.save;
 let generated=0;
 jsPDF.API.save=function(name){assert(name.endsWith('.pdf'));const bytes=this.output('arraybuffer');assert(bytes.byteLength>1000);assert(this.output().startsWith('%PDF-'));assert(this.getNumberOfPages()>=2);generated++;return this;};
 try{
- const {generateContractPDFFromDraftWithQR}=await server.ssrLoadModule('/src/utils/contrato.ts');
+ const {generateContractPDFFromDraftWithQR,rentalPDF}=await server.ssrLoadModule('/src/utils/contrato.ts');
  const draft={simulation:true,nonTradable:true,arrendador:{nombreCompleto:'Locador de prueba',documento:'SIMULACION',domicilio:'Sin direccion real'},arrendatario:{nombreCompleto:'Locatario de prueba',documento:'SIMULACION',domicilio:'Sin direccion real'},inmueble:{tipo:'Unidad de prueba',direccion:'Simulacion',ciudad:'Simulacion'},contrato:{inicio:'2030-01-01',fin:'2030-07-01',plazoMeses:6,moneda:'PYG',canon:100},firmas:{signedAt:'2030-01-01T00:00:00Z'}};
+ for(const numeroUnidad of [4,5,6]){
+  const {doc,fileName}=rentalPDF({...draft,inmueble:{...draft.inmueble,numeroUnidad}});
+  assert.equal(fileName,'Contrato - Arrendador Locador de prueba - Arrendatario Locatario de prueba - Unidad '+numeroUnidad+'.pdf');
+  assert.match(doc.output(),/LOCADOR/);assert.match(doc.output(),/LOCATARIO/);
+ }
  const result=await generateContractPDFFromDraftWithQR(draft,'https://example.invalid/contratos/acceso/simulation');
  assert.equal(result.blob.type,'application/pdf');assert(result.blob.size>1000);assert(result.fileName.endsWith('.pdf'));
  await generateContractPDFFromDraftWithQR({...draft,pagare:{enabled:true,monto:100}},'https://example.invalid/contratos/acceso/simulation');

@@ -470,6 +470,34 @@ function writeBody(doc: jsPDF, text: string, pageTitle: string) {
   }
 
   addFooterPageNumber(doc);
+  return y;
+}
+
+export function rentalTitle(draft:Draft){
+  const clean=(v:unknown)=>String(v||'').replace(/[^\p{L}\p{N} .'-]/gu,' ').replace(/\s+/g,' ').trim().slice(0,65);
+  const unit=clean(draft.inmueble.numeroUnidad);
+  return ['Contrato','Arrendador '+clean(draft.arrendador.nombreCompleto),'Arrendatario '+clean(draft.arrendatario.nombreCompleto),unit&&'Unidad '+unit].filter(Boolean).join(' - ');
+}
+
+// Local export: no URLs, signature uploads or permanent copies of the canvases.
+export function rentalPDF(draft:Draft,signatures:(HTMLCanvasElement|null)[]=[]){
+  const doc=new jsPDF({unit:'mm',format:'a4'});
+  const title=rentalTitle(draft);
+  doc.setProperties({title});
+  const heading='CONTRATO DE ALQUILER';
+  addHeader(doc,heading);
+  let y=writeBody(doc,buildContractText(draft).replace(/\u2011/g,'-'),heading)+10;
+  if(y>238){doc.addPage();addHeader(doc,heading);addFooterPageNumber(doc);y=34;}
+  [draft.arrendador,draft.arrendatario].forEach((person,i)=>{
+    const x=i?153:57,canvas=signatures[i];
+    if(canvas)doc.addImage(canvas.toDataURL('image/png'),'PNG',x-40,y,80,24);
+    doc.setDrawColor(105);doc.line(x-40,y+25,x+40,y+25);
+    doc.setFont('helvetica','bold');doc.setFontSize(9);
+    doc.text(i?'LOCATARIO':'LOCADOR',x,y+31,{align:'center'});
+    doc.setFont('times','normal');doc.setFontSize(11);
+    doc.text(doc.splitTextToSize(person.nombreCompleto||'',80),x,y+37,{align:'center'});
+  });
+  return {doc,fileName:title+'.pdf'};
 }
 
 /* =========================
@@ -678,13 +706,8 @@ if (draft.pagare?.enabled) {
   addFooterPageNumber(doc);
 }
 
-  const fName =
-    "Contrato-" +
-    (draft.arrendador.nombreCompleto || "Arrendador").replace(/\s+/g, "_") +
-    "-" +
-    (draft.arrendatario.nombreCompleto || "Arrendatario").replace(/\s+/g, "_") +
-    ".pdf";
-
+  const fName=rentalTitle(draft)+'.pdf';
+  doc.setProperties({title:rentalTitle(draft)});
   doc.save(fName);
   return {blob:doc.output('blob'),fileName:fName};
 }

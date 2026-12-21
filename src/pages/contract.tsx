@@ -3,8 +3,7 @@ import styled from "styled-components";
 import Sidebar from "../components/sidebar";
 import { mtLiveSnapshot } from "../mt/mt.liveStore";
 import { requireVerifiedAdult } from "../mt/rental.domain";
-import { createPrivateContract } from "../mt/contract.private";
-import {buildContractText} from '../utils/contrato';
+import {buildContractText,rentalPDF,rentalTitle} from '../utils/contrato';
 import ContractCanvas from '../components/ContractCanvas';
 
 /**
@@ -160,6 +159,8 @@ function b64urlDecode<T = unknown>(b64: string): T | null {
 
 // ===== Vista previa del contrato =====
 function SigningSheet({data,close}:{data:Draft;close:()=>void}){
+ const pads=React.useRef<Array<HTMLCanvasElement|null>>([]);
+ const [error,setError]=useState('');
  const [signed,setSigned]=useState([false,false]);
  const drawing=React.useRef<HTMLCanvasElement|null>(null);
  const mark=(index:number,value:boolean)=>setSigned(old=>old.map((x,i)=>i===index?value:x));
@@ -167,13 +168,26 @@ function SigningSheet({data,close}:{data:Draft;close:()=>void}){
  <style>{`.rental-signing{margin:auto;width:min(94vw,820px);max-height:92dvh;overflow:auto;border-radius:20px;background:white;color:#182332;padding:24px}.rental-signing::backdrop{background:#08172dbb}.rental-signing button{background:#142638;color:white;border-radius:16px;padding:10px 16px;margin:6px}.rental-signing button:disabled{opacity:.45}.rental-signing canvas{touch-action:none;width:100%;background:white;border:1px dashed #728293}.rental-signing section{break-inside:avoid;margin-top:20px}.rental-signing article{white-space:pre-wrap;font:16px/1.6 Georgia;overflow-wrap:anywhere}@media print{body:has(.rental-signing) *{visibility:hidden!important}.rental-signing,.rental-signing *{visibility:visible!important}.rental-signing{position:absolute;inset:0 auto auto 0;max-height:none;overflow:visible;width:100%;padding:0}.rental-signing button,.rental-signing aside,.rental-signing::backdrop{display:none!important}}`}</style>
  <aside><button onClick={close}>Volver sin guardar</button><p>Revisen el documento y firmen en persona. Las firmas solo se conservan en la copia que impriman o guarden como PDF. No se activa el alquiler automáticamente.</p></aside>
  <article>{buildContractText(data as any)}</article>
- {['Locador','Inquilino'].map((role,i)=><section key={role}><b>{role} · {(i?data.arrendatario:data.arrendador).nombreCompleto}</b>
- <canvas width={1000} height={210} aria-label={'Firma del '+role}
+ {['Locador','Locatario'].map((role,i)=><section key={role}><b>{role} · {(i?data.arrendatario:data.arrendador).nombreCompleto}</b>
+ <canvas ref={el=>{pads.current[i]=el}} width={1000} height={300} aria-label={'Firma del '+role}
  onPointerDown={e=>{const c=e.currentTarget,b=c.getBoundingClientRect(),ctx=c.getContext('2d')!;drawing.current=c;c.setPointerCapture(e.pointerId);ctx.beginPath();ctx.moveTo((e.clientX-b.left)*c.width/b.width,(e.clientY-b.top)*c.height/b.height)}}
  onPointerMove={e=>{const c=e.currentTarget;if(drawing.current!==c||!c.hasPointerCapture(e.pointerId))return;const b=c.getBoundingClientRect(),ctx=c.getContext('2d')!;ctx.lineWidth=3;ctx.lineCap='round';ctx.lineTo((e.clientX-b.left)*c.width/b.width,(e.clientY-b.top)*c.height/b.height);ctx.stroke();if(!signed[i])mark(i,true)}}
  onLostPointerCapture={()=>drawing.current=null}/>
- <button onClick={e=>{const c=e.currentTarget.previousElementSibling as HTMLCanvasElement;c.getContext('2d')!.clearRect(0,0,c.width,c.height);mark(i,false)}}>Borrar firma</button></section>)}
- <button disabled={!signed.every(Boolean)} onClick={()=>window.print()}>Imprimir / Guardar copia firmada</button></dialog>;
+ <button onClick={()=>{const c=pads.current[i]!;c.getContext('2d')!.clearRect(0,0,c.width,c.height);mark(i,false)}}>Borrar firma</button>
+ {i===0&&<label>Cargar mi firma de locador <input type="file" accept="image/png,image/jpeg" onChange={async e=>{
+  const file=e.target.files?.[0];e.target.value='';if(!file)return;
+  try{
+   if(file.size>5000000||!['image/png','image/jpeg'].includes(file.type))throw Error();
+   const img=await createImageBitmap(file);
+   try{
+    const c=pads.current[0]!;const ctx=c.getContext('2d')!,k=Math.min(c.width/img.width,c.height/img.height);
+    ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(img,(c.width-img.width*k)/2,(c.height-img.height*k)/2,img.width*k,img.height*k);
+    mark(0,true);setError('');
+   }finally{img.close();}
+  }catch{setError('Elegí una imagen PNG o JPG de hasta 5 MB.');}
+ }}/></label>}</section>)}
+ {error&&<p role="alert">{error}</p>}
+ <button disabled={!signed.some(Boolean)} onClick={()=>{const pdf=rentalPDF(data as any,pads.current.map((c,i)=>signed[i]?c:null));pdf.doc.save(pdf.fileName)}}>{signed.every(Boolean)?'Descargar PDF con ambas firmas':'Descargar PDF con una firma pendiente'}</button></dialog>;
 }
 
 // ===== Formulario =====
@@ -217,8 +231,7 @@ export default function Contrato() {
     if (!data.inmueble.propertyId && !data.rental?.propertyId) { action(); return; }
     try {
       const allLive = mtLiveSnapshot();
-      const { identity } = await requireVerifiedAdult(allLive);
-      if (data.rental?.contractId && data.rental?.propertyId && data.rental?.unitId) await createPrivateContract({ contractId: data.rental.contractId, state: "ready_to_sign", ownerId: data.rental.ownerId || "", propertyId: data.rental.propertyId, roomId: data.rental.unitId, landlordActorId: data.rental.landlordActorId || data.rental.ownerId || "", tenantActorId: identity.actorId, authorizedAdminActorIds: [], document: data });
+      await requireVerifiedAdult(allLive);
       setIdentityNotice(""); action();
     }
     catch (error: any) { setIdentityNotice(error?.message || "Necesitás verificar tu mayoría de edad en Identidad Viva."); }
@@ -231,11 +244,12 @@ export default function Contrato() {
         <Card>
           <Title>Contrato de alquiler</Title>
           <Button type="button" variant="ghost" onClick={()=>setShowPreview(value=>!value)}>{showPreview?'Seguir editando':'Vista previa'}</Button>
-          <Button type="button" variant="ghost" onClick={()=>void withAdultIdentity(()=>window.print())}>Imprimir / Guardar PDF</Button>
-          {data.rental?.unitId&&<><Button onClick={async()=>{try{
+          <Button type="button" variant="ghost" onClick={()=>void withAdultIdentity(()=>{const pdf=rentalPDF(data as any);pdf.doc.save(pdf.fileName)})}>Descargar PDF</Button>
+          <Button type="button" variant="ghost" onClick={()=>void withAdultIdentity(()=>{const old=document.title;document.title=rentalTitle(data as any);try{window.print()}finally{document.title=old}})}>Imprimir</Button>
+          {<><Button onClick={async()=>{try{
             if(![data.arrendador.nombreCompleto,data.arrendador.documento,data.arrendatario.nombreCompleto,data.arrendatario.documento,data.inmueble.direccion,data.contrato.inicio,data.contrato.plazoMeses,data.contrato.canon].every(v=>String(v??'').trim()))throw Error('Completá las partes, dirección, fecha de inicio, plazo y canon antes de firmar.');
             await requireVerifiedAdult(mtLiveSnapshot());setIdentityNotice('');setSigning(true);
-          }catch(e:any){setIdentityNotice(e.message)}}}>Revisar y firmar en persona</Button>
+          }catch(e:any){setIdentityNotice(e.message)}}}>Firmar como locador y locatario</Button>
 
           {signing&&<SigningSheet data={data} close={()=>setSigning(false)}/>}</>}
           {identityNotice&&<Help role="status">{identityNotice}</Help>}

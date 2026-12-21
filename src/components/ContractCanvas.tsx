@@ -29,5 +29,6 @@ export default function ContractCanvas({data,onChange,readOnly=false}:{data:Draf
    {!readOnly&&<textarea aria-label="Texto del contrato" spellCheck lang="es" value={text}
       onChange={event=>onChange(editDocument(data,event.currentTarget.value))}/>}
   </div>
+  <div className="cc-signatures">{[data.arrendador,data.arrendatario].map((person,i)=><div key={i}><strong>{i?'LOCATARIO':'LOCADOR'}</strong><br/>{person.nombreCompleto}</div>)}</div>
  </section>;
 }

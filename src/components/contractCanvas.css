@@ -7,3 +7,8 @@
 .cc-page:focus-within{border-color:#9fa99b}
 @media(max-width:600px){.cc-page>article,.cc-page>textarea{font-size:16px;line-height:1.6}.cc-page{padding:20px 15px}}
 @media print{.cc-page{display:block;min-height:0;border:none;padding:0;box-shadow:none}.cc-note,.cc-page>textarea{display:none!important}.cc-page>article[aria-hidden]{visibility:visible}.cc-paper{margin:0;max-width:none}}
+
+.cc-signatures{background:#fff;display:grid;grid-template-columns:1fr 1fr;gap:9%;padding:90px 7% 38px;break-inside:avoid}
+.cc-signatures>div{border-top:1px solid #73776e;padding-top:10px;text-align:center;font:15px/1.45 Georgia,serif;overflow-wrap:anywhere}
+.cc-signatures strong{font:600 11px system-ui;letter-spacing:.09em}
+.rental-signing input[type=file]{max-width:100%}
