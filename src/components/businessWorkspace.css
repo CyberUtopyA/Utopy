@@ -12,3 +12,9 @@
 
 .ub-workspace{position:relative}.ub-verifying{position:absolute;inset:4px 16px auto auto;font-size:11px;pointer-events:none;z-index:1}.ub-content{overflow-anchor:none}
 .ur-management>.ub-spaces-heading{flex-wrap:wrap;gap:12px}.ur-management h1{font-size:24px;font-weight:550;letter-spacing:-.03em;margin:6px 0}.ur-management .ub-management-main{min-width:0}.ur-management .ub-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}.ur-management .utopy-card strong{white-space:normal;overflow-wrap:anywhere}.ur-management select{max-width:100%;font-size:16px}.ur-management .ub-node-actions h2{flex:1;font-size:21px}
+
+.ub-centro-vivo .ub-production-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 18px}
+.ub-centro-vivo .ub-production-tools button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:146px;background:#fffdf9;border:1px solid #e2d8c9;border-radius:22px;font:inherit;color:#523f2a;cursor:pointer;transition:background .18s,border-color .18s}
+.ub-centro-vivo .ub-production-tools button:hover,.ub-centro-vivo .ub-production-tools button[aria-pressed=true]{background:#eee5d6;border-color:#9d8360}
+.ub-centro-vivo .ub-production-tools b{font-size:16px}
+@media(max-width:600px){.ub-centro-vivo .ub-production-tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.ub-centro-vivo .ub-production-tools button{min-height:112px;gap:8px}}

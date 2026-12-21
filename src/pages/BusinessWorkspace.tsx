@@ -25,7 +25,14 @@ import '../components/businessWorkspace.css';
 import SpaceLauncher from '../components/SpaceLauncher';
 import {hasMobility} from '../mobility/client';
 import {profileHandleForIdentity} from '../mt/productRoute';
-import { ArrowLeft, ArrowUpRight, Fingerprint, Network, Plus, Search, ShieldCheck, Sparkles, Store, X } from 'lucide-react';
+import { Package2, Coins, Megaphone, Boxes, ArrowLeft, ArrowUpRight, Fingerprint, Network, Plus, Search, ShieldCheck, Sparkles, Store, X } from 'lucide-react';
+const ProductionPanel=lazy(()=>import('./ProducirPanel'));
+const productionTools=[
+ {id:'producto',label:'Producto',icon:Package2},
+ {id:'oferta',label:'Oferta',icon:Coins},
+ {id:'necesidad',label:'Necesidad',icon:Megaphone},
+ {id:'produccion',label:'Producción',icon:Boxes},
+] as const;
 const Composer=lazy(()=>import('../social/LiveNetworkPanel'));
 const LivingCollaboration=lazy(()=>import('../components/LivingCollaboration'));
 const NodeContentManager = lazy(()=>import('../media/NodeContentManager'));
@@ -96,6 +103,7 @@ export default function BusinessWorkspace({ manage: requestedManage = false, emb
   const ownProfile=viewer?resolveLivingIdentity(viewer.actorId,allLive):null;
   useEffect(()=>{let active=true,request=0;const refresh=()=>{const ticket=++request;setViewer(null);setIdentity(null);setRecords([]);setVerifiedBoundary('');setProfileOpen(false);setManaged([]);setAccessClock(value=>value+1);void resolveCurrentIdentityContext({allLive:mtLiveSnapshot()}).then(value=>{if(active&&ticket===request)setViewer(value);}).catch(()=>{});};refresh();window.addEventListener('utopy.wallet.changed',refresh);return()=>{active=false;++request;window.removeEventListener('utopy.wallet.changed',refresh);};},[]);
   const [spacesOpen,setSpacesOpen] = useState(false);
+  const [productionTool,setProductionTool]=useState<typeof productionTools[number]['id']|null>(null);
   const [spacesView,setSpacesView] = useState<'find'|'create'|'prepare'>('create');
   const [searchMode,setSearchMode]=useState<'find'|'supply'|'collaborate'|'nodes'>('find');
   const [spacesQuery,setSpacesQuery] = useState('');
@@ -220,8 +228,16 @@ export default function BusinessWorkspace({ manage: requestedManage = false, emb
       <header className="ub-spaces-heading"><div><h2 id="ub-spaces-title">Centro de Producción</h2></div><button type="button" className="ub-icon-button" aria-label="Cerrar espacios" onClick={()=>setSpacesOpen(false)}><X size={22}/></button></header>
       <div className="ub-spaces-switch" role="group" aria-label="Centro de Producción"><button type="button" aria-pressed={spacesView==='find'} onClick={()=>{setNodeTask('');setSpacesView('find');}}><Search size={18}/>Buscar</button><button type="button" aria-pressed={spacesView!=='find'} onClick={()=>setSpacesView('create')}><Plus size={18}/>Crear</button></div>
       <div className="ub-spaces-body">
+      {spacesView==='create'&&<>
+        <div className="ub-production-tools" role="group" aria-label="Crear y gestionar">
+          {productionTools.map(({id,label,icon:Icon})=><button key={id} type="button" aria-pressed={productionTool===id} onClick={()=>setProductionTool(current=>current===id?null:id)}><Icon size={34} strokeWidth={1.6}/><b>{label}</b></button>)}
+        </div>
+        {productionTool&&<Suspense fallback={<LoadingState label="Abriendo herramientas…"/>}>
+          <ProductionPanel currentCajero={null} tool={productionTool} actorId={viewer?.actorId} onManage={section=>openSpace('/market?tab=mis_pedidos&section='+section)}/>
+        </Suspense>}
+      </>}
       <ExpansionVivaAccess allLive={allLive} actorId={viewer?.actorId||''}/>
-      {spacesView==='create'?<section className="ub-create-choices" aria-label="Qué querés crear"><button type="button" onClick={()=>openSpace('/market?tab=crear&centro=gratis')}><Store size={27}/><span><b>MS Market · Gratis</b><small>Crear y gestionar productos, ofertas, necesidades y producción</small></span><ArrowUpRight size={18}/></button><button type="button" onClick={()=>chooseIntent('product')}><Sparkles size={27}/><span><b>Publicación</b><small>Producto, servicio, contenido, necesidad o excedente</small></span><ArrowUpRight size={18}/></button><button type="button" onClick={()=>setSpacesView('prepare')}><Store size={27}/><span><b>Mi nodo</b><small>Tu espacio, con tu identidad</small></span><ArrowUpRight size={18}/></button></section>:spacesView==='find'?<section className="ub-form">
+      {spacesView==='create'?<section className="ub-create-choices" aria-label="Qué querés crear"><button type="button" onClick={()=>chooseIntent('product')}><Sparkles size={27}/><span><b>Publicación</b><small>Producto, servicio, contenido, necesidad o excedente</small></span><ArrowUpRight size={18}/></button><button type="button" onClick={()=>setSpacesView('prepare')}><Store size={27}/><span><b>Mi nodo</b><small>Tu espacio, con tu identidad</small></span><ArrowUpRight size={18}/></button></section>:spacesView==='find'?<section className="ub-form">
         <div className="utopy-capacity-groups" role="group" aria-label="Qué querés buscar">
           <button type="button" aria-pressed={searchMode==='find'} onClick={()=>{setNodeTask('');setSearchMode('find');}}>Encontrar</button>
           <button type="button" aria-pressed={searchMode==='supply'} onClick={()=>{setNodeTask('');setSearchMode('supply');}}>Abastecerme</button>

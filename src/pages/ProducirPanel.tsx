@@ -52,6 +52,9 @@ type MaterialRow = {
 };
 
 type Props = {
+  tool?: 'producto'|'oferta'|'necesidad'|'produccion';
+  actorId?:string;
+  onManage?:(section:'trabajos'|'publicar'|'pedidos')=>void;
   currentCajero: MtCajero | null;
 };
 
@@ -590,7 +593,7 @@ const MethodRow = styled.div`
   }
 `;
 
-export default function ProducirPanel({ currentCajero }: Props) {
+export default function ProducirPanel({ currentCajero,tool,actorId,onManage }: Props) {
   const liveItems = useMtLiveItems();
 
   const [tab, setTab] = useState<Tab>("producto");
@@ -665,6 +668,11 @@ const [catalogPublishing, setCatalogPublishing] = useState(false);
   const [oImagePreviews, setOImagePreviews] = useState<string[]>([]);
   const [uploadingOfferImage, setUploadingOfferImage] = useState(false);
   const [oTipo, setOTipo] = useState<"venta" | "compra">("venta");
+  useEffect(()=>{
+    if(!tool)return;
+    setTab(tool==='necesidad'?'oferta':tool);
+    setOTipo(tool==='necesidad'?'compra':'venta');
+  },[tool]);
   const [oProductoId, setOProductoId] = useState("");
   const [oCantidad, setOCantidad] = useState("");
   const [oPrecio, setOPrecio] = useState("");
@@ -1272,7 +1280,7 @@ async function saveCatalogDvsToServer(items: DatoVivo[]) {
 
       const productor = currentCajero
         ? { id: currentCajero.id, nombre: currentCajero.nombre }
-        : { id: "local-node", nombre: "Nodo Local" };
+        : { id: actorId || "local-node", nombre: actorId ? "Identidad Viva" : "Nodo Local" };
 
       const producto: MtProduct = {
         id: createId("mt:producto:"),
@@ -1391,7 +1399,7 @@ async function saveCatalogDvsToServer(items: DatoVivo[]) {
 
       const actor = currentCajero
         ? { id: currentCajero.id, nombre: currentCajero.nombre }
-        : { id: "local-node", nombre: "Nodo Local" };
+        : { id: actorId || "local-node", nombre: actorId ? "Identidad Viva" : "Nodo Local" };
 
       const oferta: MtOffer = {
         id: createId("mt:oferta:"),
@@ -1464,6 +1472,7 @@ async function saveCatalogDvsToServer(items: DatoVivo[]) {
         id: parentId,
         kind: "mt:demand",
         attrs: {
+          ...(actorId?{actorId}:{}),
           title: dTitle.trim(),
           description: dDescription.trim(),
           quantity: Number(dQuantity || 1),
@@ -1533,7 +1542,7 @@ async function saveCatalogDvsToServer(items: DatoVivo[]) {
         },
         status: "open",
         by: {
-          actorId: currentCajero?.id || "local-node",
+          actorId: currentCajero?.id || actorId || "local-node",
           actorName: currentCajero?.nombre || "Nodo Local",
         },
         context: {
@@ -1721,11 +1730,40 @@ async function saveCatalogDvsToServer(items: DatoVivo[]) {
 
   const showPaymentBox = tab === "producto" || tab === "oferta";
   const showCreditBox = showAdvancedPay && (tab === "producto" || tab === "oferta");
+  const [managing,setManaging]=useState(false);
+  useEffect(()=>setManaging(false),[tool]);
+  const mine=tool&&actorId?liveItems.filter(item=>{
+    const a=item?.attrs;
+    if(!a||(a.actorId||a.productor?.id)!==actorId)return false;
+    if(tool==='producto')return item.kind==='producto';
+    if(tool==='produccion')return item.kind==='mt:demand';
+    return item.kind==='mt:offer'&&a.tipo===(tool==='necesidad'?'compra':'venta');
+  }):[];
+  if(tool&&managing)return <SectionCard>
+    <SectionHead><SectionTitle>Gestionar · {tool==='produccion'?'Producción':tool}</SectionTitle>
+      <button className="utopy-button" type="button" onClick={()=>setManaging(false)}>Crear</button></SectionHead>
+    {!mine.length&&<Subtle>No hay publicaciones de este tipo vinculadas a tu identidad.</Subtle>}
+    {mine.map(item=><details key={item.id} style={{padding:'12px 0'}}>
+      <summary>{item.attrs.nombre||item.attrs.title||item.attrs.productoId}</summary>
+      <p>{item.attrs.description||item.attrs.unidad} · {item.attrs.precio??item.attrs.budget??'Sin precio'} · Cantidad: {item.attrs.stock??item.attrs.cantidad??item.attrs.quantity}</p>
+      <button type="button" className="utopy-button" onClick={()=>{
+        const a=item.attrs;
+        if(tool==='producto'){setPNombre(a.nombre);setPUnidad(a.unidad||'u');setPPrecio(String(a.precio??''));setPStock(String(a.stock??''));setPImagen(a.imagen||'');setPImageFiles([]);setPImagePreviews([]);}
+        else if(tool==='produccion'){setDTitle(a.title);setDDescription(a.description||'');setDQuantity(String(a.quantity??1));setDBudget(String(a.budget??''));setDLocation(a.location||'');}
+        else{setOProductoId(a.productoId);setOCantidad(String(a.cantidad??1));setOPrecio(String(a.precio??''));}
+        setManaging(false);
+      }}>Usar como base para crear</button>
+    </details>)}
+    <button type="button" className="utopy-button" onClick={()=>onManage?.(tool==='produccion'?'trabajos':'pedidos')}>{tool==='produccion'?'Ver trabajos':'Ver pedidos'}</button>
+  </SectionCard>;
   const showArBox = showAdvancedPay && tab === "producto";
 
   return (
     <Wrap>
-      <Hero>
+      {tool?<SectionCard>
+        <SectionHead><SectionTitle>Crear {tool==='produccion'?'producción':tool}</SectionTitle>
+        <button type="button" className="utopy-button" onClick={()=>setManaging(true)}>Gestionar</button></SectionHead>
+      </SectionCard>:<Hero>
         <HeroTop>
           <HeroTitleBox>
             <HeroTitle>
@@ -1744,7 +1782,7 @@ async function saveCatalogDvsToServer(items: DatoVivo[]) {
               : "Listo para publicar"}
           </StatusPill>
         </HeroTop>
-      </Hero>
+      </Hero>}
 
       {msg ? <MsgBox ok={!/error|inválid|no se pudo/i.test(msg)}>{msg}</MsgBox> : null}
 
@@ -1807,7 +1845,7 @@ async function saveCatalogDvsToServer(items: DatoVivo[]) {
       </Grid2>
       </details>
 
-      <FullCard>
+      {!tool&&<FullCard>
         <SectionHead>
           <SectionTitleWrap>
             <SectionTitle>
@@ -1845,7 +1883,7 @@ async function saveCatalogDvsToServer(items: DatoVivo[]) {
             Producción
           </TabBtn>
         </Tabs>
-      </FullCard>
+      </FullCard>}
       {tab === "catalogo" && (
   <FullCard>
     <SectionHead>

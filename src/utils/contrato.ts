@@ -72,6 +72,7 @@ export interface Pagare {
 }
 
 export interface Draft {
+  documentText?: string;
   arrendador: Arrendador;
   arrendatario: Arrendatario;
   inmueble: Inmueble;
@@ -160,6 +161,7 @@ function todayPY(): string {
    Texto legal (profesional)
    ========================= */
 export function buildContractText(input: Draft): string {
+  if(typeof input.documentText==="string")return input.documentText;
   const arrendador: Arrendador = {
     nombreCompleto: safeStr(input.arrendador?.nombreCompleto, "[Arrendador]"),
     documento: onlyDigits(input.arrendador?.documento) || "[doc]",
