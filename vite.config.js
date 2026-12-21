@@ -66,6 +66,10 @@ function liveNodeDevProxy() {
 }
 
 export default defineConfig({
+  // Apache protects .private paths. Give only the public JS bundle a neutral name.
+  build: {rollupOptions:{output:{chunkFileNames: chunk =>
+    chunk.name === 'contract.private' ? 'assets/rental-documents-[hash].js' : 'assets/[name]-[hash].js'
+  }}},
   cacheDir: `node_modules/.vite/${viteCli ? `market-${cachePort}` : 'contract-tools'}`,
   // Prebundle lazy map dependencies in development so their first request cannot
   // invalidate the dependency graph during navigation. The browser still loads
