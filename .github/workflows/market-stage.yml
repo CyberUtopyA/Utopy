@@ -1,0 +1,72 @@
+name: Market staging
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [health, deploy]
+        default: health
+        required: true
+      run_id:
+        description: Approved candidate run
+        type: string
+      commit:
+        description: Candidate SHA
+        type: string
+      digest:
+        description: Approved release.gz SHA256
+        type: string
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: market-staging
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main' && github.repository == 'CyberUtopyA/Utopy'
+    environment: utopy-market-stage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Validate approved candidate
+        if: inputs.operation == 'deploy'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          SHA: ${{ inputs.commit }}
+          DIGEST: ${{ inputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ && "$SHA" =~ ^[0-9a-f]{40}$ && "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
+            jq -e --arg sha "$SHA" '.head_sha==$sha and .conclusion=="success" and .event=="workflow_dispatch" and .head_branch=="main"' >/dev/null
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n "candidate-$SHA" -D candidate
+          test -f candidate/release.gz && test ! -L candidate/release.gz
+          echo "$DIGEST  candidate/release.gz" | sha256sum -c -
+          jq -e --arg sha "$SHA" --arg digest "$DIGEST" '.id=="market" and .commit==$sha and .digest==$digest' candidate/manifest.json >/dev/null
+      - name: Restricted staging receiver
+        shell: bash
+        env:
+          ENABLED: ${{ vars.UTOPY_ENABLED }}
+          HOST: ${{ vars.UTOPY_HOST }}
+          USERNAME: ${{ vars.UTOPY_USER }}
+          HOSTKEY: ${{ vars.UTOPY_KNOWN_HOSTS }}
+          KEY: ${{ secrets.UTOPY_KEY }}
+          OP: ${{ inputs.operation }}
+        run: |
+          set -euo pipefail
+          [[ "$ENABLED" == true && "$USERNAME" == utopy-market && "$HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          [[ "$OP" == health || "$OP" == deploy ]]
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -f "$d/key" "$d/hosts"; rmdir "$d"' EXIT
+          printf '%s\n' "$KEY" > "$d/key"
+          unset KEY
+          printf '%s\n' "$HOSTKEY" > "$d/hosts"
+          stage() {
+            ssh -F /dev/null -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ClearAllForwardings=yes -o ConnectTimeout=15 -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="$d/hosts" -i "$d/key" "$USERNAME@$HOST" "$1"
+          }
+          if [[ "$OP" == deploy ]]; then stage deploy < candidate/release.gz; fi
+          stage health
