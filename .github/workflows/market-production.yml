@@ -1,0 +1,102 @@
+name: Market · promoción protegida
+on:
+  workflow_dispatch:
+    inputs:
+      commit: {type: string, required: true}
+      digest: {type: string, required: true}
+      candidate_run: {type: string, required: true}
+      stage_run: {type: string, required: true}
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: market-production
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main' && github.repository == 'CyberUtopyA/Utopy'
+    runs-on: ubuntu-24.04
+    environment: utopy-market-production
+    timeout-minutes: 12
+    env:
+      SHA: ${{ inputs.commit }}
+      DIGEST: ${{ inputs.digest }}
+      RUN: ${{ inputs.candidate_run }}
+      STAGE: ${{ inputs.stage_run }}
+    steps:
+      - name: Require protected release, verified backup and end-to-end evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED: ${{ vars.UTOPY_APPROVED_RELEASE }}
+          ENABLED: ${{ vars.UTOPY_ENABLED }}
+          BACKUP: ${{ vars.UTOPY_VERIFIED_BACKUP_SHA256 }}
+          E2E: ${{ vars.UTOPY_VERIFIED_LEGAL_DIGEST }}
+        run: |
+          set -euo pipefail
+          [[ "$SHA" =~ ^[a-f0-9]{40}$ && "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$RUN" =~ ^[0-9]+$ && "$STAGE" =~ ^[0-9]+$ && "$RUN" != "$STAGE" ]]
+          [[ "$ENABLED" == true && "$E2E" == "$DIGEST" && "$BACKUP" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$APPROVED" == "$SHA:$DIGEST:$RUN:$STAGE:$BACKUP" ]]
+          api="repos/$GITHUB_REPOSITORY/actions/runs"
+          gh api "$api/$GITHUB_RUN_ID/approvals" | jq -e --arg initiator "$GITHUB_ACTOR" '
+            any(.[]; .state=="approved" and .user.login!=$initiator and
+            any(.environments[]; .name=="utopy-market-production"))' >/dev/null
+          gh api "$api/$RUN" | jq -e --arg sha "$SHA" '
+            .head_sha==$sha and .head_branch=="main" and .event=="workflow_dispatch" and
+            .conclusion=="success" and .path==".github/workflows/market-candidate.yml"' >/dev/null
+          gh api "$api/$STAGE" | jq -e '
+            .head_branch=="main" and .event=="workflow_dispatch" and
+            .conclusion=="success" and .path==".github/workflows/market-stage.yml"' >/dev/null
+          gh run download "$STAGE" -R "$GITHUB_REPOSITORY" -n "verified-stage-$DIGEST" -D stage
+          jq -e --arg sha "$SHA" --arg d "$DIGEST" --arg run "$RUN" '
+            .commit==$sha and .digest==$d and .candidate_run==$run and .status=="healthy"' stage/stage.json >/dev/null
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "candidate-$SHA" -D candidate
+          test -f candidate/release.gz && test ! -L candidate/release.gz
+          echo "$DIGEST  candidate/release.gz" | sha256sum -c -
+          jq -e --arg sha "$SHA" --arg d "$DIGEST" '.id=="market" and .commit==$sha and .digest==$d' candidate/manifest.json >/dev/null
+          gzip -dc candidate/release.gz | jq -e --arg sha "$SHA" '.id=="market" and .commit==$sha' >/dev/null
+      - name: Promote only through dedicated receiver with server-side production lock
+        env:
+          HOST: ${{ vars.UTOPY_HOST }}
+          USERNAME: ${{ vars.UTOPY_USER }}
+          HOSTKEY: ${{ vars.UTOPY_KNOWN_HOSTS }}
+          KEY: ${{ secrets.UTOPY_KEY }}
+          PREVIOUS: ${{ vars.UTOPY_PREVIOUS_INDEX_SHA256 }}
+        run: |
+          set -euo pipefail
+          [[ "$USERNAME" == utopy-market-prod && "$HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          [[ "$PREVIOUS" =~ ^[a-f0-9]{64}$ && -n "$KEY" && -n "$HOSTKEY" ]]
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -f "$d/key" "$d/hosts"; rmdir "$d"' EXIT
+          printf '%s\n' "$KEY" > "$d/key"; unset KEY
+          printf '%s\n' "$HOSTKEY" > "$d/hosts"
+          receiver() {
+            ssh -T -F /dev/null -o BatchMode=yes -o ConnectTimeout=15 -o ClearAllForwardings=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="$d/hosts" -i "$d/key" "$USERNAME@$HOST" "$1"
+          }
+          index_hash() { curl -qfsS --proto '=https' --max-time 20 https://market.utopy.live/index.html | sha256sum | cut -d' ' -f1; }
+          receiver health
+          [[ "$(index_hash)" == "$PREVIOUS" ]]
+          expected=$(gzip -dc candidate/release.gz | jq -er '.files[]|select(.name=="index.html")|.hash')
+          [[ "$expected" =~ ^[a-f0-9]{64}$ && "$expected" != "$PREVIOUS" ]]
+          cat > verify.mjs <<'JS'
+          import {execFileSync} from 'node:child_process';
+          import assert from 'node:assert/strict';
+          import {mkdtempSync} from 'node:fs';
+          import {tmpdir} from 'node:os';
+          for (const [route,title] of Object.entries({privacidad:'Política de privacidad',terminos:'Términos y condiciones','eliminar-datos':'Eliminar mis datos de UTOPY'})){
+            const url='https://market.utopy.live/'+route;
+            assert.equal((await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(15000)})).status,200);
+            const html=execFileSync('google-chrome',['--headless','--disable-gpu','--user-data-dir='+mkdtempSync(tmpdir()+'/legal-'),'--virtual-time-budget=7000','--dump-dom',url],{encoding:'utf8',timeout:30000});
+            assert(html.includes('<h1>'+title+'</h1>'));
+            if(route==='eliminar-datos')assert(html.includes('Consultar estado')&&html.includes('Verificar titularidad'));
+          }
+          JS
+          command -v google-chrome
+          receiver deploy < candidate/release.gz
+          if ! receiver health || [[ "$(index_hash)" != "$expected" ]] || ! node verify.mjs; then
+            receiver rollback
+            receiver health
+            [[ "$(index_hash)" == "$PREVIOUS" ]]
+            exit 1
+          fi

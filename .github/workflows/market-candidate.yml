@@ -1,0 +1,49 @@
+name: Market · candidato UTOPY INFRA
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/main' && github.repository == 'CyberUtopyA/Utopy'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: app, persist-credentials: false}
+      - name: Require configured infrastructure repository and pinned revision
+        env:
+          REPO: ${{ vars.UTOPY_INFRA_REPO }}
+          REV: ${{ vars.UTOPY_INFRA_REV }}
+        run: |
+          [[ "$REPO" == CyberUtopyA/utopy-infra && "$REV" =~ ^[0-9a-f]{40}$ ]]
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.UTOPY_INFRA_REPO }}
+          ref: ${{ vars.UTOPY_INFRA_REV }}
+          token: ${{ secrets.INFRA_READ || github.token }}
+          path: infra
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: '24.24.0'}
+      - name: Validate and package with the existing registry
+        env:
+          REV: ${{ vars.UTOPY_INFRA_REV }}
+          TZ: UTC
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          test "$(git -C infra rev-parse HEAD)" = "$REV"
+          test "$(jq -r .project app/utopy.json)" = market
+          node infra/test.cjs
+          node infra/infra.cjs build app candidate
+          cd app
+          node --test tests/legal*.test.mjs tests/verify-meta-webhook.mjs
+          for suite in contract utopy-pay-contract live-network-contract living-vault-contract value-contribution-contract communication-viva; do
+            node "tests/verify-$suite.mjs"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-${{ github.sha }}
+          path: candidate/
+          compression-level: 0
+          if-no-files-found: error

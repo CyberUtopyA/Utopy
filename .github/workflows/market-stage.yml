@@ -68,5 +68,24 @@ jobs:
           stage() {
             ssh -F /dev/null -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ClearAllForwardings=yes -o ConnectTimeout=15 -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="$d/hosts" -i "$d/key" "$USERNAME@$HOST" "$1"
           }
-          if [[ "$OP" == deploy ]]; then stage deploy < candidate/release.gz; fi
+          if [[ "$OP" == deploy ]]; then
+            stage deploy < candidate/release.gz | tee "$RUNNER_TEMP/stage-result"
+          fi
           stage health
+      - name: Bind deployment receipt to the approved artifact
+        if: inputs.operation == 'deploy'
+        env:
+          SHA: ${{ inputs.commit }}
+          DIGEST: ${{ inputs.digest }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          grep -Fx "verified $SHA" "$RUNNER_TEMP/stage-result"
+          grep -Fx "deploy $DIGEST" "$RUNNER_TEMP/stage-result"
+          jq -n --arg sha "$SHA" --arg d "$DIGEST" --arg run "$RUN_ID" '{commit:$sha,digest:$d,candidate_run:$run,status:"healthy"}' > stage.json
+      - uses: actions/upload-artifact@v4
+        if: inputs.operation == 'deploy'
+        with:
+          name: verified-stage-${{ inputs.digest }}
+          path: stage.json
+          if-no-files-found: error
