@@ -36,6 +36,7 @@ export async function legal(store,proof,nodeId,op,input,ip){
   check(['Eliminar','Meta','WhatsApp','Revocar','Acceso','Rectificar','Consulta'].includes(kind),'INVALID_ACTION');
   let c=String(input.contact||'').trim().toLowerCase();
   if(actor)c=query("SELECT d.phone FROM node_identity_devices d JOIN node_identity_access a USING(phone) WHERE d.actor_id=? AND d.node_id=? AND d.key_id=? AND a.status='active'").get(actor,nodeId,proof.ownership.keyId)?.phone;
+  if(actor)check(c,'FORBIDDEN');
   check(c&&c.length<=160&&/^(?:\+[1-9]\d{7,14}|[^\s@]+@[^\s@]+\.[^\s@]+)$/.test(c),'INVALID_CONTACT');
   const id=token(),code=token(),state=actor?'Verificada':'Pendiente de verificación';
   const matches=actor?lookup(c):[];

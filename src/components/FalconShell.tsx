@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import FalconDock from "./FalconDock";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { MapPinned, Search, ShoppingBag, UserRound } from "lucide-react";
 import LiveSearchOverlay from "./LiveSearchOverlay";
@@ -84,6 +85,7 @@ export default function FalconShell() {
       </header>
 
       <main className="fum-main"><Outlet /></main>
+      <FalconDock />
 
       <LivingProfileQuickView
         open={profileQuickOpen}
