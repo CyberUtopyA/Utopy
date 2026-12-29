@@ -1,3 +1,4 @@
+import {legal} from './legal.mjs';
 import {workshop} from './workshop.mjs';
 import {placeSearchHandler} from './place-search.mjs';
 import {check,identifier,publicBookingConfig} from '../../src/booking/contracts.mjs';
@@ -17,6 +18,12 @@ export function livingBookingHandler(store,{uploadMedia,adminInvitations,communi
   check(request.method==='POST','METHOD_NOT_ALLOWED');check(String(request.headers['content-type']||'').startsWith('application/json'),'JSON_REQUIRED');
   const chunks=[];let size=0;for await(const chunk of request){const bytes=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);size+=bytes.length;check(size<=3*1024*1024,'REQUEST_TOO_LARGE');chunks.push(bytes);}const body=Buffer.concat(chunks).toString('utf8');
   const {op,nodeId,proof,...input}=JSON.parse(body);check(identifier(nodeId),'INVALID_NODE');check(typeof op==='string'&&op.length<50,'INVALID_ACTION');let result;
+  if(op.startsWith('legal.')){
+   check(publicOrigin && origin===publicOrigin && new URL(request.url,'http://localhost').pathname==='/api/living-booking','FORBIDDEN');
+   response.setHeader('Cache-Control','no-store');
+   result=await legal(store,proof,nodeId,op,input,request.socket?.remoteAddress);
+   response.statusCode=200;response.end(JSON.stringify({ok:true,result}));return;
+  }
   if(op.startsWith('identity.')){
    check(identityAccess&&publicOrigin,'IDENTITY_ACCESS_NOT_CONFIGURED');
    const localActivation=loopbackEnrollment&&op==='identity.enroll';

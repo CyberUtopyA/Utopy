@@ -1,3 +1,4 @@
+const Legal = lazy(() => import('./legal/Legal'));
 import LoadingState from './components/LoadingState';
 import {preferredNodeHome} from './utopy/preferredNode';
 import PreferredAppHome from './components/PreferredAppHome';
@@ -70,7 +71,8 @@ export default function App() {
     document.addEventListener('visibilitychange', check);
     return () => document.removeEventListener('visibilitychange', check);
   }, []);
-  const previewRoute=/^\/prueba\/?$/i.test(useLocation().pathname);
+  const legalRoute=/^\/(privacidad|terminos|eliminar-datos)\/?$/i.test(useLocation().pathname);
+  const previewRoute=legalRoute||/^\/prueba\/?$/i.test(useLocation().pathname);
   useEffect(() => {
     if(previewRoute)return;
     let active = true;
@@ -89,6 +91,7 @@ export default function App() {
     <>
       <Suspense fallback={<RouteFallback />}>
       <Routes>
+        {['privacidad','terminos','eliminar-datos'].map(path=><Route key={path} path={'/'+path} element={<Legal page={path}/>}/>)}
         <Route element={<AppShell />}>
           {/* MARKET */}
           <Route path="/" element={<PreferredAppHome />} />
@@ -165,7 +168,7 @@ export default function App() {
       </Routes>
       </Suspense>
 
-      <BotonIntruction/>
+      {!legalRoute&&<BotonIntruction/>}
     </>
   );
 }
