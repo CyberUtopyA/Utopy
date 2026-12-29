@@ -1,3 +1,4 @@
+import {OllamaReasoner} from './ollama-reasoner.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 import {join,dirname} from 'node:path';
 import {randomBytes,createCipheriv,createDecipheriv,createHash} from 'node:crypto';
@@ -21,7 +22,22 @@ async function privateSecret(name,create){const path=join(directory,name);try{re
 const master=Buffer.from(await privateSecret('node-storage.key',()=>randomBytes(32).toString('hex')),'hex');check(master.length===32,'INVALID_STORAGE_KEY');
 export const communication={encryptionKey:createHash('sha256').update(master).update('utopy:communication:v1').digest(),credentialsFor:async(nodeId,channel)=>config.communication?.credentials?.[nodeId]?.[channel]||null};
 const hostIdentity=JSON.parse(await privateSecret('host-runtime.json',async()=>JSON.stringify(await exportIdentity(await createIdentity({actorId:'utopy:host:'+randomBytes(16).toString('hex')})))));
-export const runtime=await createUtopyRuntime({identity:await (await import('utopy')).importIdentity(hostIdentity),transports:[],store:new NullEnvelopeStore(),pending:new NullPendingQueue(),persistIncoming:false,persistOutgoing:false,autoAnswerPublicCapabilities:false});
+export const runtime=await createUtopyRuntime({
+symbioticMind: {
+    reasoner: new OllamaReasoner(),
+    autonomy: 'SUGGEST',
+    flags: {
+        enabled: true,
+        shadow: true,
+        planner: false,
+        recursiveResonance: false,
+        composer: false,
+        mandates: false,
+        safeAuto: false,
+        outcomeLearning: false
+    }
+},
+identity:await (await import('utopy')).importIdentity(hostIdentity),transports:[],store:new NullEnvelopeStore(),pending:new NullPendingQueue(),persistIncoming:false,persistOutgoing:false,autoAnswerPublicCapabilities:false});
 export const nodeIds=[];
 export async function stopHost(){for(const host of hosts.values())await host.runtime.stop();await runtime.stop();}
 const fingerprint=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');

@@ -1,3 +1,4 @@
+import {OllamaReasoner} from './ollama-reasoner.mjs';
 import {readFile,realpath} from 'node:fs/promises';
 import {resolve,isAbsolute} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -11,7 +12,22 @@ export async function createNodeBookingHost({identityFile,manifestFile,identityD
  const raw=identityData||JSON.parse(await readFile(await privatePath(identityFile),'utf8'));
  check(raw.publicKeyJwk&&!raw.publicKeyJwk.d&&raw.privateKeyJwk,'INVALID_SERVER_KEY');
  const identity=await importIdentity(raw);
- const runtime=await createUtopyRuntime({identity,transports:[],store:new NullEnvelopeStore(),pending:new NullPendingQueue(),persistIncoming:false,persistOutgoing:false,autoAnswerPublicCapabilities:false});
+ const runtime=await createUtopyRuntime({
+symbioticMind: {
+    reasoner: new OllamaReasoner(),
+    autonomy: 'SUGGEST',
+    flags: {
+        enabled: true,
+        shadow: true,
+        planner: false,
+        recursiveResonance: false,
+        composer: false,
+        mandates: false,
+        safeAuto: false,
+        outcomeLearning: false
+    }
+},
+identity,transports:[],store:new NullEnvelopeStore(),pending:new NullPendingQueue(),persistIncoming:false,persistOutgoing:false,autoAnswerPublicCapabilities:false});
  const keyCheck=await signEnvelope(await createEnvelope({kind:'node.key.check',sourceActorId:identity.actorId,sourceNodeId:identity.nodeId,authority:identity.nodeId,scopes:['private'],payload:{purpose:'private-host-key-validation'}}),identity);
  check(await verifyEnvelopeSignature(keyCheck,(authority,keyId,jwk)=>runtime.authorities.accepts(authority,keyId,jwk)),'SERVER_KEY_PAIR_MISMATCH');
  let ownerDid=null,lastVersion=0,lastKey=null,lastFingerprint=null;
