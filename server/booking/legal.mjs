@@ -42,7 +42,7 @@ export async function legal(store,proof,nodeId,op,input,ip){
   const matches=actor?lookup(c):[];
   if(actor)check(matches.length===1,'FORBIDDEN');
   const result=query('INSERT OR IGNORE INTO legal_cases(id,secret,contact,kind,state,created,subject) VALUES(?,?,?,?,?,?,?)').run(id,digest(code),c,kind,state,now,actor?digest(matches[0].owner_did):null);
-  check(result.changes===1,'DUPLICATE_REQUEST');log(id,state+' · Privacidad y términos v1 (2026-12-29)');return {code,state};
+  check(result.changes===1,'DUPLICATE_REQUEST');log(id,state+' · Privacidad y términos v1.2 (2026-12-30)');return {code,state};
  }
  if(op==='legal.admin.list')return {rows:query('SELECT id,contact,kind,state,created FROM legal_cases ORDER BY created DESC LIMIT 200').all().map(r=>({...r,events:query('SELECT event,at FROM legal_log WHERE id=?').all(r.id),nodes:query('SELECT node,state FROM legal_nodes WHERE id=?').all(r.id)}))};
  const r=admin?query('SELECT * FROM legal_cases WHERE id=?').get(input.id):query('SELECT * FROM legal_cases WHERE secret=?').get(digest(String(input.code)));

@@ -23,6 +23,7 @@ test('HTTP: origen, sesión ausente y seguimiento tras reapertura de SQLite',asy
   store.db.close();store.db=new DatabaseSync(file);
   const status=await (await post('status',{code})).json();
   assert.equal(status.result.state,'Pendiente de verificación');
+  assert.match(status.result.events[0].event,/v1\.2 \(2026-12-30\)/);
   assert.ok(!JSON.stringify(status).includes('test@example.invalid'));
  }finally{server.close();store.db.close();rmSync(dir,{recursive:true,force:true})}
 });
