@@ -14,6 +14,11 @@ self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
   if (event.request.mode !== "navigate" || url.origin !== self.location.origin) return;
   event.stopImmediatePropagation();
+  if (/^\/(privacidad|terminos|eliminar-datos)\/?$/.test(url.pathname)) {
+    event.respondWith(fetch(event.request, {cache: "no-store"}).catch(() =>
+      new Response("Conectate para consultar la versión vigente.", {status: 503, headers: {"Content-Type": "text/plain; charset=utf-8"}})));
+    return;
+  }
   event.respondWith((async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 4000);

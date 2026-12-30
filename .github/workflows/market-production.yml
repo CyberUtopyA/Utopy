@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   promote:
-    if: github.ref == 'refs/heads/main' && github.repository == 'CyberUtopyA/Utopy'
+    if: github.ref == 'refs/heads/main' && github.repository == 'CyberUtopyA/Utopy' && github.actor == 'CyberUtopyA' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     environment: utopy-market-production
     timeout-minutes: 12
@@ -31,15 +31,25 @@ jobs:
           ENABLED: ${{ vars.UTOPY_ENABLED }}
           BACKUP: ${{ vars.UTOPY_VERIFIED_BACKUP_SHA256 }}
           E2E: ${{ vars.UTOPY_VERIFIED_LEGAL_DIGEST }}
+          BACKEND: ${{ vars.UTOPY_VERIFIED_BACKEND_SHA256 }}
+          LEGAL: ${{ vars.UTOPY_LEGAL_EVIDENCE_SHA256 }}
+          PREVIOUS: ${{ vars.UTOPY_PREVIOUS_INDEX_SHA256 }}
+          EXPIRES: ${{ vars.UTOPY_APPROVAL_EXPIRES }}
         run: |
           set -euo pipefail
           [[ "$SHA" =~ ^[a-f0-9]{40}$ && "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
           [[ "$RUN" =~ ^[0-9]+$ && "$STAGE" =~ ^[0-9]+$ && "$RUN" != "$STAGE" ]]
           [[ "$ENABLED" == true && "$E2E" == "$DIGEST" && "$BACKUP" =~ ^[a-f0-9]{64}$ ]]
-          [[ "$APPROVED" == "$SHA:$DIGEST:$RUN:$STAGE:$BACKUP" ]]
+          for h in "$BACKEND" "$LEGAL" "$PREVIOUS"; do [[ "$h" =~ ^[a-f0-9]{64}$ ]]; done
+          [[ "$EXPIRES" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]
+          remaining=$(( $(date -d "$EXPIRES" +%s) - $(date +%s) ))
+          ((remaining > 0 && remaining <= 86400))
+          ticket=$(printf '%s' "$SHA:$DIGEST:$RUN:$STAGE:$BACKUP:$BACKEND:$LEGAL:$PREVIOUS:$EXPIRES:$GITHUB_RUN_ID" | sha256sum | cut -d' ' -f1)
+          [[ "$APPROVED" == "$ticket" ]]
+          echo "TICKET=$ticket" >> "$GITHUB_ENV"
           api="repos/$GITHUB_REPOSITORY/actions/runs"
-          gh api "$api/$GITHUB_RUN_ID/approvals" | jq -e --arg initiator "$GITHUB_ACTOR" '
-            any(.[]; .state=="approved" and .user.login!=$initiator and
+          gh api "$api/$GITHUB_RUN_ID/approvals" | jq -e --arg comment "AUTORIZO $ticket $GITHUB_RUN_ID" '
+            any(.[]; .state=="approved" and .user.login=="CyberUtopyA" and .comment==$comment and
             any(.environments[]; .name=="utopy-market-production"))' >/dev/null
           gh api "$api/$RUN" | jq -e --arg sha "$SHA" '
             .head_sha==$sha and .head_branch=="main" and .event=="workflow_dispatch" and
@@ -93,9 +103,9 @@ jobs:
           }
           JS
           command -v google-chrome
-          receiver deploy < candidate/release.gz
+          receiver "deploy $TICKET" < candidate/release.gz
           if ! receiver health || [[ "$(index_hash)" != "$expected" ]] || ! node verify.mjs; then
-            receiver rollback
+            receiver "rollback $TICKET"
             receiver health
             [[ "$(index_hash)" == "$PREVIOUS" ]]
             exit 1

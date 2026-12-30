@@ -5,6 +5,31 @@ import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { readFile } from "node:fs/promises";
 import { frontendPrivacyGuard } from "./frontendPrivacyGuard.js";
+import { withContact, version } from "./src/legal/content.mjs";
+
+const contact = process.env.UTOPY_MARKET_PUBLIC_CONTACT || "";
+const docs = withContact(contact);
+// Give non-JS reviewers the same text as the interactive application.
+function legalDocuments() {
+  const escape = value => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  return {
+    name: "market-legal-html", apply: "build", enforce: "post",
+    generateBundle(_, bundle) {
+      const shell = bundle["index.html"]?.source;
+      if (typeof shell !== "string" || !shell.includes('<div id="root"></div>')) this.error("Missing Market shell");
+      const links = Object.entries(docs).map(([slug,[title]]) => `<a href="/${slug}">${escape(title)}</a>`).join(" · ");
+      for (const [slug,[title,...sections]] of Object.entries(docs)) {
+        const content = sections.map(([h,p],i) => `<section id="s${i}"><h2>${escape(h)}</h2><p>${escape(p)}</p></section>`).join("");
+        const html = shell.replace(/<title>.*?<\/title>/s, `<title>${escape(title)} · MS Market</title>`)
+          .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, "")
+          .replace(/<meta\s+(?:property="og:|name="(?:twitter:|description"))[^>]*>/g, "")
+          .replace(/<link rel="canonical"[^>]*>/, `<link rel="canonical" href="https://market.utopy.live/${slug}">`)
+          .replace('<div id="root"></div>', `<div id="root"><main class="ut-legal"><h1>${escape(title)}</h1><small>Vigencia · ${version}</small>${content}<footer>${links}</footer></main></div>`);
+        this.emitFile({ type:"asset", fileName:slug+".html", source:html });
+      }
+    },
+  };
+}
 
 // Middleware contract tests and parallel dev servers must not invalidate the
 // dependency files of the browser's running server (504 Outdated Optimize Dep).
@@ -66,6 +91,7 @@ function liveNodeDevProxy() {
 }
 
 export default defineConfig({
+  define: { __MARKET_PUBLIC_CONTACT__: JSON.stringify(contact) },
   // Apache protects .private paths. Give only the public JS bundle a neutral name.
   build: {rollupOptions:{output:{chunkFileNames: chunk =>
     chunk.name === 'contract.private' ? 'assets/rental-documents-[hash].js' : 'assets/[name]-[hash].js'
@@ -85,6 +111,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    legalDocuments(),
     frontendPrivacyGuard(),
     liveNodeDevProxy(),
     react(),

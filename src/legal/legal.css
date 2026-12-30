@@ -8,3 +8,5 @@
 .ut-legal button:disabled{opacity:.55}
 .legal-links{display:flex;flex-wrap:wrap;gap:18px;border-top:1px solid #ddd;padding:24px 0;margin-top:40px;font:15px system-ui}
 .legal-links a,.ut-legal a{text-decoration:underline;text-underline-offset:4px}
+
+.ut-legal nav{background:#f3f7f6;border-radius:18px;padding:22px 28px;margin:28px 0}.ut-legal ol{list-style:decimal;padding-left:22px}.ut-legal li{margin:6px 0}.ut-legal section{scroll-margin-top:24px}.ut-legal a:focus-visible,.legal-links a:focus-visible{outline:3px solid #17816e}.legal-links{justify-content:center;padding-inline:12px;position:relative;line-height:1.6}.mt-unified-market>.legal-links{padding-bottom:110px}

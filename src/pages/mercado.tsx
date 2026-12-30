@@ -1,3 +1,4 @@
+import {LegalFooter} from '../legal/LegalFooter';
 import {catalogCartItem} from '../mt/catalogCart';
 import '../components/marketCatalog.css';
 import LoadingState from '../components/LoadingState';
@@ -5385,7 +5386,7 @@ onDone={async (payload) => {
           }
         }}
       />
-    </Page>
+    <LegalFooter/></Page>
   );
 }
 const PickerBackdrop = styled(Backdrop)`
