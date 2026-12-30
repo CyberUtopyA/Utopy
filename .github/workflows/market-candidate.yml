@@ -1,10 +1,24 @@
 name: Market · candidato UTOPY INFRA
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      evidence: {type: string, required: false}
 permissions:
   contents: read
 jobs:
+  verify-local:
+    if: inputs.evidence != '' && github.ref == 'refs/heads/main' && github.repository == 'CyberUtopyA/Utopy' && github.actor == 'CyberUtopyA' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: node scripts/verify-legal-evidence.mjs candidate
+        env:
+          EVIDENCE: ${{ inputs.evidence }}
+      - uses: actions/upload-artifact@v4
+        with: {name: candidate-receipt, path: receipt.json, if-no-files-found: error}
   candidate:
-    if: github.ref == 'refs/heads/main' && github.repository == 'CyberUtopyA/Utopy'
+    if: inputs.evidence == '' && github.ref == 'refs/heads/main' && github.repository == 'CyberUtopyA/Utopy'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

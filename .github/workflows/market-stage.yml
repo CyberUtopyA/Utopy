@@ -4,7 +4,7 @@ on:
     inputs:
       operation:
         type: choice
-        options: [health, deploy]
+        options: [health, deploy, verify-receipt]
         default: health
         required: true
       run_id:
@@ -16,6 +16,7 @@ on:
       digest:
         description: Approved release.gz SHA256
         type: string
+      evidence: {type: string, required: false}
 permissions:
   actions: read
   contents: read
@@ -23,8 +24,21 @@ concurrency:
   group: market-staging
   cancel-in-progress: false
 jobs:
+  verify-local:
+    if: inputs.operation == 'verify-receipt' && github.ref == 'refs/heads/main' && github.repository == 'CyberUtopyA/Utopy' && github.actor == 'CyberUtopyA' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: node scripts/verify-legal-evidence.mjs stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVIDENCE: ${{ inputs.evidence }}
+          RUN: ${{ inputs.run_id }}
+      - uses: actions/upload-artifact@v4
+        with: {name: stage-receipt, path: receipt.json, if-no-files-found: error}
   stage:
-    if: github.ref == 'refs/heads/main' && github.repository == 'CyberUtopyA/Utopy'
+    if: inputs.operation != 'verify-receipt' && github.ref == 'refs/heads/main' && github.repository == 'CyberUtopyA/Utopy'
     environment: utopy-market-stage
     runs-on: ubuntu-24.04
     timeout-minutes: 6

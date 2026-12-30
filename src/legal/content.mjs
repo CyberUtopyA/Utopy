@@ -1,4 +1,4 @@
-export const version='29 de diciembre de 2026 · v1.1';
+export const version='30 de diciembre de 2026 · v1.2';
 export const docs={
  privacidad:['Política de privacidad',
  ['Responsable y contacto','UTOPY gestiona MS Market y los servicios centrales de Identidad Viva. Cada comercio, profesional o causa decide cómo trata los datos que recibe para atenderte. Para contactar al equipo central, usá el formulario de derechos en Eliminar mis datos → Solicitar contacto. Indicá el canal asociado a tu cuenta, sin adjuntar contraseñas ni comprobantes.'],
